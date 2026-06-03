@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyPersonal Hub — Ultimate Fitness Page (Single File)</title>
+  <meta name="description" content="A complete, single-file fitness web app with calculators, timers, planners, and progress tracking. No build tools required." />
+  <meta name="theme-color" content="#0ea5e9" />
+
+  <!-- Icons (optional) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%230ea5e9' d='M160 24a16 16 0 0 1 16 16v32h16a16 16 0 0 1 16 16v64a16 16 0 0 1-16 16h-16v48a16 16 0 1 1-32 0v-48H96v48a16 16 0 1 1-32 0v-48H48a16 16 0 0 1-16-16V88a16 16 0 0 1 16-16h16V40a16 16 0 0 1 32 0v32h48V40a16 16 0 0 1 16-16Z'/%3E%3C/svg%3E" />
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Chart.js (for progress graphs) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  
+
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #0f172a;
+      --panel-2: #111827;
+      --muted: #94a3b8;
+      --text: #e5e7eb;
+      --brand: #0ea5e9;
+      --brand-2: #22d3ee;
+      --good: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --glass: rgba(255,255,255,0.06);
+      --border: rgba(148,163,184,0.18);
+      --shadow: 0 10px 30px rgba(2,8,23,.35);
+    }
+
+    /* Light mode variables */
+    .light {
+      --bg: #f7fafc;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --muted: #475569;
+      --text: #0f172a;
+      --brand: #0284c7;
+      --brand-2: #06b6d4;
+      --glass: rgba(0,0,0,0.04);
+      --border: rgba(2,8,23,0.08);
+      --shadow: 0 14px 32px rgba(2,8,23,.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji';
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(14,165,233,0.2), transparent 30%),
+                  radial-gradient(900px 600px at 110% 10%, rgba(34,211,238,0.16), transparent 30%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      scroll-behavior: smooth;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+
+    .container { width: min(1200px, 94%); margin: 0 auto; }
+
+    /* ================= NAVBAR ================= */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: saturate(140%) blur(10px);
+      background: linear-gradient(180deg, rgba(15,23,42,.85), rgba(15,23,42,.55));
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; padding: .75rem 0; }
+    .brand { display: flex; gap: .6rem; align-items: center; font-weight: 800; letter-spacing: .3px; }
+    .brand .logo {
+      width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: var(--shadow);
+    }
+    .brand span { font-size: 1.15rem; }
+
+    .nav-links { display: flex; align-items: center; gap: 1rem; }
+    .nav-links a {
+      padding: .55rem .9rem; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: .95rem;
+      border: 1px solid transparent;
+    }
+    .nav-links a:hover { color: var(--text); background: var(--glass); border-color: var(--border); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: linear-gradient(180deg, rgba(14,165,233,.2), rgba(34,211,238,.1));
+      border: 1px solid var(--border); border-radius: 999px; padding: .45rem .8rem; font-weight: 600; color: var(--brand-2);
+    }
+
+    .toggle-wrap { display: flex; align-items: center; gap: .6rem; }
+    .switch {
+      position: relative; width: 52px; height: 28px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; transition: .25s ease;
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 50%; left: 3px; transform: translateY(-50%);
+      width: 22px; height: 22px; border-radius: 999px; background: linear-gradient(135deg, var(--brand), var(--brand-2)); transition: .25s ease;
+      box-shadow: 0 6px 16px rgba(14,165,233,.5);
+    }
+    .switch.active { background: var(--brand); }
+    .switch.active::after { left: 27px; background: #fff; box-shadow: 0 6px 16px rgba(255,255,255,.45); }
+
+    /* ================= HERO ================= */
+    .hero { position: relative; padding: 5rem 0 3rem; overflow: hidden; }
+    .hero .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 2rem; align-items: center; }
+    .hero h1 {
+      font-size: clamp(2.2rem, 2.4rem + 2.2vw, 4rem); line-height: 1.05; margin: .6rem 0; font-weight: 900;
+      letter-spacing: -.02em;
+    }
+    .hero p { color: var(--muted); font-size: 1.1rem; }
+    .hero-cta { display: flex; gap: 1rem; margin-top: 1.2rem; }
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer;
+      padding: .85rem 1.15rem; border-radius: 14px; font-weight: 700; letter-spacing: .2px; transition: .2s ease; box-shadow: var(--shadow);
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.primary { background: linear-gradient(135deg, var(--brand), var(--brand-2)); border-color: transparent; color: #06121f; }
+    .btn.ghost { background: transparent; border-color: var(--border); }
+
+    .hero-visual {
+      position: relative; aspect-ratio: 4/5; border-radius: 24px; overflow: hidden; border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(2,8,23,.6), rgba(2,8,23,.2)), url('https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1600&auto=format&fit=crop');
+      background-size: cover; background-position: center; box-shadow: var(--shadow);
+    }
+    .hero-stats { position: absolute; left: -10px; bottom: 16px; display: flex; gap: .8rem; }
+    .stat-card {
+      backdrop-filter: blur(8px); background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: .75rem .9rem; min-width: 130px;
+      box-shadow: var(--shadow);
+    }
+    .stat-card .big { font-size: 1.3rem; font-weight: 900; }
+    .stat-card .muted { color: var(--muted); font-size: .85rem; }
+
+    /* ================= SECTION WRAPPER ================= */
+    section { padding: 3.5rem 0; }
+    .sec-title { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.4rem; }
+    .sec-title h2 { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.4rem); letter-spacing: -.01em; margin: 0; }
+    .sec-title p { margin: 0; color: var(--muted); }
+
+    /* ================= FEATURES ================= */
+    .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid var(--border); border-radius: 18px;
+      padding: 1rem; box-shadow: var(--shadow);
+    }
+    .card h3 { margin: .2rem 0 .25rem; }
+    .card p { margin: 0; color: var(--muted); }
+
+    .kpi { display: flex; align-items: center; gap: .9rem; }
+    .kpi .icon {
+      width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-weight: 900;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #051524; box-shadow: var(--shadow);
+    }
+
+    /* ================= GRID LAYOUTS ================= */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+
+    /* ================= UTILITIES ================= */
+    .muted { color: var(--muted); }
+    .row { display: flex; gap: .6rem; align-items: center; }
+    .stack { display: grid; gap: .6rem; }
+    .stack-lg { display: grid; gap: 1rem; }
+    .tight { letter-spacing: -.01em; }
+    .chip { display: inline-flex; padding: .3rem .6rem; background: var(--glass); border: 1px solid var(--border); border-radius: 999px; font-weight: 700; font-size: .8rem; }
+    .divider { height: 1px; background: var(--border); margin: .8rem 0; }
+    .right { text-align: right; }
+    .hidden { display: none !important; }
+
+    .input, select, textarea {
+      width: 100%; padding: .75rem .8rem; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+      outline: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.02);
+    }
+    label { font-weight: 700; font-size: .9rem; }
+    .field { display: grid; gap: .5rem; }
+
+    /* ================= TABLE ================= */
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { padding: .7rem .6rem; text-align: left; border-bottom: 1px dashed var(--border); }
+    thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+    tbody tr:hover { background: rgba(148,163,184,0.08); }
+
+    /* ================= TABS ================= */
+    .tabs { display: flex; gap: .5rem; padding: .5rem; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); }
+    .tab { padding: .55rem .9rem; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 700; color: var(--muted); }
+    .tab.active { background: var(--panel); color: var(--text); border-color: var(--border); }
+
+    /* ================= FOOTER ================= */
+    footer { padding: 3rem 0; color: var(--muted); text-align: center; }
+
+    /* ================= RESPONSIVE ================= */
+    @media (max-width: 1000px) {
+      .features { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .hero .grid { grid-template-columns: 1fr; }
+      .hero-visual { order: -1; height: 380px; }
+    }
+
+    @media (max-width: 640px) {
+      .features { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= NAV ================= -->
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand" aria-label="Home">
+        <span class="logo" aria-hidden="true">🏋️‍♀️</span>
+        <span>Node's Sphere</span>
+      </a>
+
+      <div class="nav-links" role="navigation" aria-label="Primary">
+        <!-- <a href="#features">Features</a> -->
+        <a href="#programs">Programs</a>
+        <a href="#calculators">Calculators</a>
+        <a href="#timers">Timers</a>
+        <a href="#planner">Planner</a>
+        <a href="#progress">Progress</a>
+      </div>
+
+      <div class="toggle-wrap">
+        <span class="pill" id="streakPill" title="Your active streak">🔥 0-day streak</span>
+        <div class="switch" id="themeSwitch" role="switch" aria-checked="false" aria-label="Toggle dark mode"></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <div class="container grid">
+      <div>
+        <span class="chip">New • All-in-one Fitness</span>
+        <h1 class="tight">Build habit, strength & stamina —
+          <span style="background:linear-gradient(90deg,var(--brand),var(--brand-2));-webkit-background-clip:text;background-clip:text;color:transparent">in one page</span>
+        </h1>
+        <p>Track workouts and nutrition, run timers, calculate BMI/BMR/macros, plan your week, and visualize your progress. Everything lives right here and saves in your browser.</p>
+        <div class="hero-cta">
+          <a class="btn primary" href="#planner">Start Planning</a>
+          <a class="btn ghost" href="#calculators">Run Calculators</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-stats">
+          <div class="stat-card">
+            <div class="big" id="heroWorkouts">0</div>
+            <div class="muted">Workouts logged</div>
+          </div>
+          <div class="stat-card">
+            <div class="big" id="heroMinutes">0</div>
+            <div class="muted">Minutes trained</div>
+          </div>
+          <div class="stat-card">
+            <div class="big" id="heroCalories">0</div>
+            <div class="muted">Kcal burned</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= FEATURES ================= -->
+  <!-- <section id="features">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Why you’ll love this</h2>
+        <p>Fast, offline-ready (localStorage) and packed with tools.</p>
+      </div>
+      <div class="features">
+        <div class="card kpi">
+          <div class="icon">⚡</div>
+          <div>
+            <h3>Instant Tools</h3>
+            <p>Calculators, timers, and planners that work out of the box.</p>
+          </div>
+        </div>
+        <div class="card kpi">
+          <div class="icon">📈</div>
+          <div>
+            <h3>Progress Graphs</h3>
+            <p>Chart weight, workouts, calories & more over time.</p>
+          </div>
+        </div>
+        <div class="card kpi">
+          <div class="icon">💾</div>
+          <div>
+            <h3>Saves Automatically</h3>
+            <p>Your data persists locally — export & import anytime.</p>
+          </div>
+        </div>
+        <div class="card kpi">
+          <div class="icon">🌗</div>
+          <div>
+            <h3>Light / Dark</h3>
+            <p>Respects your system preference with a manual toggle.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section> -->
+
+  <!-- ================= PROGRAMS ================= -->
+  <section id="programs">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Popular Programs</h2>
+        <p>Pick a template and customize freely.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <h3>Full-Body 3×/week</h3>
+            <span class="chip">Beginner</span>
+          </div>
+          <div class="stack">
+            <div><strong>Day A:</strong> Squat, Bench, Row, Plank</div>
+            <div><strong>Day B:</strong> Deadlift, OHP, Pull-ups, Hollow hold</div>
+            <div class="divider"></div>
+            <button class="btn" data-program="fullbody">Use this program</button>
+          </div>
+        </article>
+        <article class="card">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <h3>Push • Pull • Legs</h3>
+            <span class="chip">Intermediate</span>
+          </div>
+          <div class="stack">
+            <div><strong>Push:</strong> Bench, Incline DB, Dips, Triceps</div>
+            <div><strong>Pull:</strong> Deadlift, Rows, Facepull, Curls</div>
+            <div><strong>Legs:</strong> Squat, Lunges, RDL, Calves</div>
+            <div class="divider"></div>
+            <button class="btn" data-program="ppl">Use this program</button>
+          </div>
+        </article>
+        <article class="card">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <h3>5K Runner</h3>
+            <span class="chip">Endurance</span>
+          </div>
+          <div class="stack">
+            <div><strong>3 days run:</strong> Easy, Intervals, Long</div>
+            <div><strong>2 days cross:</strong> Strength + Mobility</div>
+            <div class="divider"></div>
+            <button class="btn" data-program="5k">Use this program</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CALCULATORS ================= -->
+  <section id="calculators">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Calculators</h2>
+        <p>BMI, BMR, TDEE & Macros; plus water & step goals.</p>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left column: BMI/BMR/TDEE/Macros -->
+        <div class="card">
+          <h3 class="tight">Body Metrics</h3>
+          <p class="muted">Units: cm / kg (use the unit toggle below if needed).</p>
+          <div class="grid-2">
+            <div class="field">
+              <label for="age">Age</label>
+              <input class="input" id="age" type="number" min="1" max="120" placeholder="25" />
+            </div>
+            <div class="field">
+              <label for="gender">Gender</label>
+              <select id="gender">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="height">Height (cm)</label>
+              <input class="input" id="height" type="number" min="50" max="250" placeholder="175" />
+            </div>
+            <div class="field">
+              <label for="weight">Weight (kg)</label>
+              <input class="input" id="weight" type="number" min="20" max="400" placeholder="70" />
+            </div>
+            <div class="field">
+              <label for="activity">Activity level</label>
+              <select id="activity">
+                <option value="1.2">Sedentary</option>
+                <option value="1.375">Lightly active</option>
+                <option value="1.55">Moderately active</option>
+                <option value="1.725">Very active</option>
+                <option value="1.9">Extra active</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="goal">Goal</label>
+              <select id="goal">
+                <option value="lose">Lose fat</option>
+                <option value="maintain">Maintain</option>
+                <option value="gain">Gain muscle</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-top:.6rem">
+            <div class="row" style="gap:.4rem">
+              <button class="btn primary" id="calcBtn">Calculate</button>
+              <button class="btn" id="saveMetrics">Save</button>
+            </div>
+            <label class="row" style="gap:.4rem">
+              <input type="checkbox" id="unitToggle" /> Use imperial (in/lb)
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="grid-4">
+            <div class="stack">
+              <div class="muted">BMI</div>
+              <div class="tight" id="outBMI" style="font-weight:900;font-size:1.4rem">—</div>
+              <div id="outBMICat" class="chip">—</div>
+            </div>
+            <div class="stack">
+              <div class="muted">BMR</div>
+              <div class="tight" id="outBMR" style="font-weight:900;font-size:1.4rem">—</div>
+              <div class="chip">kcal/day</div>
+            </div>
+            <div class="stack">
+              <div class="muted">TDEE</div>
+              <div class="tight" id="outTDEE" style="font-weight:900;font-size:1.4rem">—</div>
+              <div class="chip">kcal/day</div>
+            </div>
+            <div class="stack">
+              <div class="muted">Macros</div>
+              <div id="outMacros" class="tight" style="font-weight:900;font-size:1.1rem">—</div>
+              <div class="chip">P / C / F</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column: hydration & steps -->
+        <div class="card">
+          <h3 class="tight">Hydration & Steps</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="waterGoal">Water goal (ml)</label>
+              <input class="input" id="waterGoal" type="number" min="0" placeholder="2500" />
+            </div>
+            <div class="field">
+              <label for="stepGoal">Steps goal</label>
+              <input class="input" id="stepGoal" type="number" min="0" placeholder="8000" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:.6rem">
+            <button class="btn primary" id="saveGoals">Save Goals</button>
+            <button class="btn" id="resetDaily">Reset Today</button>
+          </div>
+          <div class="divider"></div>
+          <div class="grid-2">
+            <div class="stack">
+              <label>Log water</label>
+              <div class="row">
+                <button class="btn" data-water="250">+250 ml</button>
+                <button class="btn" data-water="500">+500 ml</button>
+                <button class="btn" data-water="750">+750 ml</button>
+              </div>
+              <div class="tight" style="font-weight:900;font-size:1.4rem" id="todayWater">0 ml</div>
+            </div>
+            <div class="stack">
+              <label>Log steps</label>
+              <div class="row">
+                <button class="btn" data-steps="500">+500</button>
+                <button class="btn" data-steps="1000">+1000</button>
+                <button class="btn" data-steps="2000">+2000</button>
+              </div>
+              <div class="tight" style="font-weight:900;font-size:1.4rem" id="todaySteps">0</div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="grid-2">
+            <div>
+              <div class="muted">Water progress</div>
+              <progress id="waterProgress" max="100" value="0" style="width:100%"></progress>
+            </div>
+            <div>
+              <div class="muted">Steps progress</div>
+              <progress id="stepsProgress" max="100" value="0" style="width:100%"></progress>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TIMERS ================= -->
+  <section id="timers">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Timers</h2>
+        <p>Stopwatch, countdown & custom HIIT intervals with audio beeps.</p>
+      </div>
+      <div class="grid-3">
+        <!-- Stopwatch -->
+        <div class="card">
+          <h3>Stopwatch</h3>
+          <div id="stopwatchDisplay" style="font-size:2rem;font-weight:900">00:00.00</div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn primary" id="swStart">Start</button>
+            <button class="btn" id="swLap">Lap</button>
+            <button class="btn" id="swStop">Stop</button>
+            <button class="btn" id="swReset">Reset</button>
+          </div>
+          <div class="divider"></div>
+          <div class="stack" style="max-height:160px;overflow:auto">
+            <table>
+              <thead><tr><th>#</th><th>Lap</th><th>Total</th></tr></thead>
+              <tbody id="swLaps"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Countdown -->
+        <div class="card">
+          <h3>Countdown</h3>
+          <div class="grid-3">
+            <div class="field"><label>Minutes</label><input class="input" id="cdMin" type="number" min="0" value="0"></div>
+            <div class="field"><label>Seconds</label><input class="input" id="cdSec" type="number" min="0" max="59" value="30"></div>
+            <div class="field"><label>&nbsp;</label><button class="btn primary" id="cdStart">Start</button></div>
+          </div>
+          <div id="countdownDisplay" style="font-size:2rem;font-weight:900;margin-top:.5rem">00:30</div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn" id="cdPause">Pause</button>
+            <button class="btn" id="cdReset">Reset</button>
+          </div>
+        </div>
+
+        <!-- HIIT -->
+        <div class="card">
+          <h3>HIIT Builder</h3>
+          <div class="grid-2">
+            <div class="field"><label>Rounds</label><input class="input" id="hiitRounds" type="number" min="1" value="5"></div>
+            <div class="field"><label>Work (s)</label><input class="input" id="hiitWork" type="number" min="5" value="30"></div>
+            <div class="field"><label>Rest (s)</label><input class="input" id="hiitRest" type="number" min="5" value="15"></div>
+            <div class="field"><label>Warmup (s)</label><input class="input" id="hiitWarmup" type="number" min="0" value="10"></div>
+          </div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn primary" id="hiitStart">Start HIIT</button>
+            <button class="btn" id="hiitStop">Stop</button>
+          </div>
+          <div id="hiitStatus" class="chip" style="margin-top:.6rem">Ready</div>
+          <div id="hiitTime" style="font-size:2rem;font-weight:900;margin-top:.4rem">00:10</div>
+          <div class="divider"></div>
+          <progress id="hiitProgress" max="100" value="0" style="width:100%"></progress>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PLANNER ================= -->
+  <section id="planner">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Weekly Planner & Workout Log</h2>
+        <p>Plan your week, log workouts, and track nutrition. All saved locally.</p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Planner Tabs">
+        <button class="tab active" data-tab="week">Week</button>
+        <button class="tab" data-tab="workouts">Workouts</button>
+        <button class="tab" data-tab="meals">Meals</button>
+        <button class="tab" data-tab="library">Exercise Library</button>
+      </div>
+
+      <!-- Week view -->
+      <div class="card stack-lg tabpanel" data-panel="week">
+        <div class="row" style="justify-content:space-between; align-items:center">
+          <div class="row" style="gap:.4rem">
+            <button class="btn" id="prevWeek">← Prev</button>
+            <div class="chip" id="weekRange">This week</div>
+            <button class="btn" id="nextWeek">Next →</button>
+          </div>
+          <div class="row" style="gap:.4rem">
+            <button class="btn" id="exportData">Export Data</button>
+            <label class="btn" for="importFile" style="cursor:pointer">Import Data</label>
+            <input type="file" id="importFile" accept="application/json" class="hidden" />
+          </div>
+        </div>
+        <div class="grid-7 grid-4">
+          <div id="weekGrid" class="grid-4" style="grid-template-columns: repeat(7, 1fr); gap: .8rem"></div>
+        </div>
+      </div>
+
+      <!-- Workouts -->
+      <div class="card stack-lg tabpanel hidden" data-panel="workouts">
+        <div class="grid-3">
+          <div class="stack">
+            <h3>Log Workout</h3>
+            <div class="field"><label>Date</label><input class="input" id="woDate" type="date"></div>
+            <div class="field"><label>Title</label><input class="input" id="woTitle" placeholder="Upper body strength"></div>
+            <div class="field"><label>Duration (min)</label><input class="input" id="woMinutes" type="number" min="0" value="45"></div>
+            <div class="field"><label>Calories (kcal)</label><input class="input" id="woCalories" type="number" min="0" value="300"></div>
+            <div class="field"><label>Notes</label><textarea id="woNotes" rows="4" placeholder="Bench 5x5 60kg, Rows 4x8 50kg..."></textarea></div>
+            <div class="row"><button class="btn primary" id="addWorkout">Add Workout</button><button class="btn" id="clearWorkout">Clear</button></div>
+          </div>
+          <div class="stack" style="grid-column: span 2;">
+            <h3>Workouts</h3>
+            <div style="max-height:360px;overflow:auto">
+              <table>
+                <thead><tr><th>Date</th><th>Title</th><th>Min</th><th>Kcal</th><th>Actions</th></tr></thead>
+                <tbody id="workoutTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Meals -->
+      <div class="card stack-lg tabpanel hidden" data-panel="meals">
+        <div class="grid-3">
+          <div class="stack">
+            <h3>Add Meal</h3>
+            <div class="field"><label>Date</label><input class="input" id="mealDate" type="date"></div>
+            <div class="field"><label>Meal</label><input class="input" id="mealName" placeholder="Chicken bowl"></div>
+            <div class="grid-3">
+              <div class="field"><label>Calories</label><input class="input" id="mealCal" type="number" min="0" value="550"></div>
+              <div class="field"><label>Protein (g)</label><input class="input" id="mealP" type="number" min="0" value="40"></div>
+              <div class="field"><label>Carbs (g)</label><input class="input" id="mealC" type="number" min="0" value="60"></div>
+            </div>
+            <div class="field"><label>Fats (g)</label><input class="input" id="mealF" type="number" min="0" value="18"></div>
+            <div class="row"><button class="btn primary" id="addMeal">Add Meal</button><button class="btn" id="clearMeal">Clear</button></div>
+          </div>
+          <div class="stack" style="grid-column: span 2;">
+            <h3>Meals</h3>
+            <div style="max-height:360px;overflow:auto">
+              <table>
+                <thead><tr><th>Date</th><th>Meal</th><th>Kcal</th><th>P</th><th>C</th><th>F</th><th>Actions</th></tr></thead>
+                <tbody id="mealTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exercise Library -->
+      <div class="card stack-lg tabpanel hidden" data-panel="library">
+        <div class="grid-3">
+          <div class="stack">
+            <h3>Exercise Library</h3>
+            <p class="muted">Tap to expand details, cues & rep ranges.</p>
+            <div id="exerciseList" class="stack"></div>
+          </div>
+          <div class="stack" style="grid-column: span 2">
+            <h3>Notes</h3>
+            <textarea id="libraryNotes" rows="12" placeholder="Form cues, mobility restrictions, substitutions..."></textarea>
+            <div class="row"><button class="btn primary" id="saveLibNotes">Save Notes</button></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= PROGRESS ================= -->
+  <section id="progress">
+    <div class="container">
+      <div class="sec-title">
+        <h2>Progress & Analytics</h2>
+        <p>Visualize trends over time.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Body Weight</h3>
+          <div class="grid-3">
+            <div class="field"><label>Date</label><input class="input" id="bwDate" type="date"></div>
+            <div class="field"><label>Weight (kg)</label><input class="input" id="bwValue" type="number" step="0.1"></div>
+            <div class="field"><label>&nbsp;</label><button class="btn primary" id="addBW">Add</button></div>
+          </div>
+          <canvas id="chartBW" height="150"></canvas>
+        </div>
+        <div class="card">
+          <h3>Training Minutes</h3>
+          <canvas id="chartMin" height="150"></canvas>
+        </div>
+        <div class="card">
+          <h3>Calories In vs Out</h3>
+          <canvas id="chartKcal" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      “Push yourself because no one else is going to do it for you.”
+    </div>
+  </footer>
+
+  <!-- ================= APP SCRIPT ================= -->
+  <script>
+  // =============== Utilities & Storage =================
+  const $ = (sel, ctx=document) => ctx.querySelector(sel);
+  const $$ = (sel, ctx=document) => Array.from(ctx.querySelectorAll(sel));
+  const fmt = (n, d=0) => Number(n).toLocaleString(undefined, { maximumFractionDigits:d, minimumFractionDigits:d });
+  const todayStr = () => new Date().toISOString().slice(0,10);
+
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : (fallback ?? null); } catch { return fallback ?? null; } },
+    set(key, val) { localStorage.setItem(key, JSON.stringify(val)); },
+    del(key) { localStorage.removeItem(key); }
+  };
+
+  // Single source of truth for app state
+  const state = store.get('fitforge_state', {
+    theme: (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark',
+    metrics: { age: 25, gender: 'male', height: 175, weight: 70, activity: 1.55, goal: 'maintain', unit: 'metric' },
+    goals: { water: 2500, steps: 8000 },
+    daily: {}, // keyed by date: { water, steps }
+    workouts: [], // { id, date, title, minutes, calories, notes }
+    meals: [], // { id, date, name, cal, p, c, f }
+    bodyweight: [], // { date, kg }
+    streak: { start: todayStr(), days: 0, lastDate: null },
+    libraryNotes: '',
+  });
+
+  function saveState() { store.set('fitforge_state', state); renderAll(); }
+
+  // =============== Theme =================
+  const body = document.body;
+  const themeSwitch = $('#themeSwitch');
+  function applyTheme() {
+    if (state.theme === 'light') { body.classList.add('light'); themeSwitch.classList.add('active'); themeSwitch.setAttribute('aria-checked','true'); }
+    else { body.classList.remove('light'); themeSwitch.classList.remove('active'); themeSwitch.setAttribute('aria-checked','false'); }
+  }
+  themeSwitch.addEventListener('click', () => { state.theme = state.theme === 'light' ? 'dark' : 'light'; saveState(); });
+  applyTheme();
+
+  // =============== Hero stats & streak =================
+  function computeStats() {
+    const workouts = state.workouts.length;
+    const minutes = state.workouts.reduce((a,b)=>a+Number(b.minutes||0),0);
+    const calories = state.workouts.reduce((a,b)=>a+Number(b.calories||0),0);
+    $('#heroWorkouts').textContent = workouts;
+    $('#heroMinutes').textContent = fmt(minutes);
+    $('#heroCalories').textContent = fmt(calories);
+  }
+
+  function updateStreak() {
+    const d = new Date();
+    const today = todayStr();
+    const last = state.streak.lastDate;
+    if (!last) { state.streak.lastDate = today; }
+    else {
+      const diff = Math.floor((new Date(today) - new Date(last)) / 86400000);
+      if (diff === 1) state.streak.days += 1;
+      if (diff > 1) state.streak.days = 0; // broken streak
+      state.streak.lastDate = today;
+    }
+    $('#streakPill').textContent = `🔥 ${state.streak.days}-day streak`;
+  }
+
+  // =============== Programs =================
+  const programTemplates = {
+    fullbody: {
+      Mon: 'Squat 5x5, Bench 5x5, Row 5x5, Plank 3x60s',
+      Wed: 'Deadlift 5x3, OHP 5x5, Pull-ups 3xAMRAP, Hollow hold 3x45s',
+      Fri: 'Front Squat 4x6, Incline Bench 4x8, Lat Pulldown 4x10, Side plank 3x30s'
+    },
+    ppl: {
+      Mon: 'Push: Bench 5x5, Incline DB 4x8, Dips 3xAMRAP, Triceps 3x12',
+      Wed: 'Pull: Deadlift 5x3, Rows 4x10, Facepull 4x12, Curls 3x12',
+      Fri: 'Legs: Squat 5x5, Lunges 4x10, RDL 4x8, Calves 4x15'
+    },
+    '5k': {
+      Tue: 'Intervals: 8×(400m fast / 200m easy)',
+      Thu: 'Easy 30–40min + mobility',
+      Sat: 'Long run 60–75min, easy pace'
+    }
+  };
+  $$('[data-program]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.program;
+      const tpl = programTemplates[key];
+      // populate current week notes
+      const start = getWeekStart(new Date());
+      for (let i=0; i<7; i++) {
+        const d = new Date(start); d.setDate(d.getDate()+i);
+        const wd = d.toLocaleDateString(undefined, { weekday: 'short' });
+        const dateKey = d.toISOString().slice(0,10);
+        ensureDaily(dateKey);
+        if (tpl[wd]) state.daily[dateKey].plan = tpl[wd];
+      }
+      saveState();
+      alert('Program applied to this week!');
+    });
+  });
+
+  // =============== Calculators =================
+  const els = {
+    age: $('#age'), gender: $('#gender'), height: $('#height'), weight: $('#weight'), activity: $('#activity'), goal: $('#goal'), unitToggle: $('#unitToggle'),
+    outBMI: $('#outBMI'), outBMICat: $('#outBMICat'), outBMR: $('#outBMR'), outTDEE: $('#outTDEE'), outMacros: $('#outMacros'),
+    calcBtn: $('#calcBtn'), saveMetrics: $('#saveMetrics'),
+    waterGoal: $('#waterGoal'), stepGoal: $('#stepGoal'), saveGoals: $('#saveGoals'), resetDaily: $('#resetDaily'),
+    todayWater: $('#todayWater'), todaySteps: $('#todaySteps'), waterProgress: $('#waterProgress'), stepsProgress: $('#stepsProgress'),
+  };
+
+  function loadMetricsUI() {
+    const m = state.metrics; els.age.value = m.age; els.gender.value = m.gender; els.activity.value = m.activity; els.goal.value = m.goal;
+    els.unitToggle.checked = m.unit === 'imperial';
+    if (m.unit === 'imperial') { els.height.value = Math.round(m.height/2.54); els.weight.value = Math.round(m.weight*2.20462); }
+    else { els.height.value = m.height; els.weight.value = m.weight; }
+    els.waterGoal.value = state.goals.water; els.stepGoal.value = state.goals.steps;
+  }
+
+  function calcMetrics() {
+    let { age } = els; age = Number(age.value);
+    let height = Number(els.height.value); let weight = Number(els.weight.value);
+    const gender = els.gender.value; const activity = Number(els.activity.value); const goal = els.goal.value; const imperial = els.unitToggle.checked;
+    if (imperial) { height = height * 2.54; weight = weight / 2.20462; }
+    if (!height || !weight || !age) { alert('Enter age, height and weight'); return; }
+    // BMI
+    const bmi = weight / Math.pow(height/100, 2);
+    let cat = 'Normal'; if (bmi<18.5) cat='Underweight'; else if (bmi>=25 && bmi<30) cat='Overweight'; else if (bmi>=30) cat='Obese';
+    els.outBMI.textContent = fmt(bmi, 1); els.outBMICat.textContent = cat; els.outBMICat.style.borderColor = 'var(--border)';
+    // BMR (Mifflin-St Jeor)
+    const s = gender === 'male' ? 5 : -161;
+    const bmr = (10*weight) + (6.25*height) - (5*age) + s;
+    // TDEE
+    let tdee = bmr * activity;
+    if (goal === 'lose') tdee -= 300; if (goal === 'gain') tdee += 300;
+    els.outBMR.textContent = fmt(bmr,0); els.outTDEE.textContent = fmt(tdee,0);
+    // Macros (default split: P 30%, C 45%, F 25%)
+    const cal = tdee;
+    const protein = (cal * 0.30) / 4; const carbs = (cal*0.45)/4; const fat = (cal*0.25)/9;
+    els.outMacros.textContent = `${fmt(protein,0)}g / ${fmt(carbs,0)}g / ${fmt(fat,0)}g`;
+
+    // save temp to state for persistence on Save
+    state._calcMetrics = { age, height, weight, gender, activity, goal, unit: imperial? 'imperial' : 'metric', bmr, tdee, bmi };
+  }
+
+  els.calcBtn.addEventListener('click', calcMetrics);
+  els.saveMetrics.addEventListener('click', () => {
+    if (!state._calcMetrics) { calcMetrics(); }
+    const m = state._calcMetrics; state.metrics = { age: m.age, height: m.height, weight: m.weight, gender: m.gender, activity: m.activity, goal: m.goal, unit: m.unit };
+    delete state._calcMetrics; saveState(); alert('Metrics saved');
+  });
+
+  els.unitToggle.addEventListener('change', () => {
+    const toImp = els.unitToggle.checked; const m = state.metrics;
+    if (toImp) { els.height.value = Math.round((m.unit==='imperial'? m.height : m.height/2.54)); els.weight.value = Math.round((m.unit==='imperial'? m.weight : m.weight*2.20462)); }
+    else { els.height.value = Math.round((m.unit==='metric'? m.height : m.height*2.54)); els.weight.value = Math.round((m.unit==='metric'? m.weight : m.weight/2.20462)); }
+  });
+
+  // Goals + daily
+  function ensureDaily(date) { if (!state.daily[date]) state.daily[date] = { water: 0, steps: 0, plan: state.daily[date]?.plan || '' }; }
+  function updateDailyUI() {
+    const date = todayStr(); ensureDaily(date);
+    const { water, steps } = state.daily[date];
+    els.todayWater.textContent = `${fmt(water)} ml`;
+    els.todaySteps.textContent = fmt(steps);
+    const w = state.goals.water || 1; const s = state.goals.steps || 1;
+    els.waterProgress.value = Math.min(100, (water/w)*100);
+    els.stepsProgress.value = Math.min(100, (steps/s)*100);
+  }
+  $('#saveGoals').addEventListener('click', () => { state.goals.water = Number(els.waterGoal.value||0); state.goals.steps = Number(els.stepGoal.value||0); saveState(); });
+  $('#resetDaily').addEventListener('click', () => { const d = todayStr(); ensureDaily(d); state.daily[d].water=0; state.daily[d].steps=0; saveState(); });
+  $$('[data-water]').forEach(b=> b.addEventListener('click', ()=>{ const d=todayStr(); ensureDaily(d); state.daily[d].water += Number(b.dataset.water); saveState(); }));
+  $$('[data-steps]').forEach(b=> b.addEventListener('click', ()=>{ const d=todayStr(); ensureDaily(d); state.daily[d].steps += Number(b.dataset.steps); saveState(); }));
+
+  // =============== Timers =================
+  // Stopwatch
+  let swStartTime = 0, swElapsed = 0, swTimer = null, swLapCount = 0;
+  const swDisplay = $('#stopwatchDisplay');
+  const swLaps = $('#swLaps');
+  function swUpdate() {
+    const t = Date.now() - swStartTime + swElapsed;
+    const ms = Math.floor((t%1000)/10).toString().padStart(2,'0');
+    const s = Math.floor(t/1000)%60; const m = Math.floor(t/60000);
+    swDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${ms}`;
+  }
+  $('#swStart').addEventListener('click', ()=>{ if (swTimer) return; swStartTime = Date.now(); swTimer = setInterval(swUpdate, 10); });
+  $('#swStop').addEventListener('click', ()=>{ if (!swTimer) return; clearInterval(swTimer); swTimer=null; swElapsed += Date.now()-swStartTime; });
+  $('#swReset').addEventListener('click', ()=>{ clearInterval(swTimer); swTimer=null; swElapsed=0; swStartTime=0; swLapCount=0; swLaps.innerHTML=''; swDisplay.textContent='00:00.00'; });
+  $('#swLap').addEventListener('click', ()=>{ if (!swTimer && !swElapsed) return; swLapCount++; const tr=document.createElement('tr'); tr.innerHTML=`<td>${swLapCount}</td><td>${swDisplay.textContent}</td><td>${swDisplay.textContent}</td>`; swLaps.prepend(tr); });
+
+  // Countdown
+  let cdTimer=null, cdTotal=0, cdRemain=0; const cdDisplay = $('#countdownDisplay');
+  function cdTick(){ cdRemain--; const m = Math.floor(cdRemain/60); const s = cdRemain%60; cdDisplay.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; if (cdRemain<=0){ clearInterval(cdTimer); cdTimer=null; beep(); } }
+  $('#cdStart').addEventListener('click', ()=>{ const m=Number($('#cdMin').value||0), s=Number($('#cdSec').value||0); cdTotal=m*60+s; if (cdTotal<=0) return; clearInterval(cdTimer); cdRemain=cdTotal; cdDisplay.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; cdTimer=setInterval(cdTick,1000); });
+  $('#cdPause').addEventListener('click', ()=>{ if (!cdTimer) return; clearInterval(cdTimer); cdTimer=null; });
+  $('#cdReset').addEventListener('click', ()=>{ clearInterval(cdTimer); cdTimer=null; cdRemain=0; cdDisplay.textContent='00:00'; });
+
+  // HIIT
+  let hiitTimer=null, hiitPhase='ready', hiitLeft=0, hiitTotal=1, hiitDone=0;
+  const hiitStatus=$('#hiitStatus'), hiitTime=$('#hiitTime'), hiitProgress=$('#hiitProgress');
+  function hiitSetPhase(p, secs){ hiitPhase=p; hiitLeft=secs; hiitStatus.textContent=p.toUpperCase(); if(p==='work') hiitStatus.style.background='linear-gradient(135deg,var(--good),#34d399)'; else if(p==='rest') hiitStatus.style.background='linear-gradient(135deg,var(--warn),#fbbf24)'; else hiitStatus.style.background='var(--glass)'; hiitTick(); }
+  function hiitTick(){ hiitTime.textContent = new Date(hiitLeft*1000).toISOString().substr(14,5); hiitProgress.value = Math.max(0, Math.min(100, (1-hiitLeft/hiitTotal)*100)); if (hiitLeft<=0){ beep(); nextHiit(); return; } hiitLeft--; }
+  function hiitLoop(){ hiitTick(); }
+  function nextHiit(){
+    const rounds = Number($('#hiitRounds').value||1), work=Number($('#hiitWork').value||20), rest=Number($('#hiitRest').value||10), warm=Number($('#hiitWarmup').value||0);
+    if (hiitPhase==='ready'){ if (warm>0){ hiitTotal=warm; hiitSetPhase('warmup', warm); } else { hiitTotal=work; hiitSetPhase('work', work); } return; }
+    if (hiitPhase==='warmup'){ hiitTotal=work; hiitSetPhase('work', work); return; }
+    if (hiitPhase==='work'){ hiitTotal=rest; hiitSetPhase('rest', rest); return; }
+    if (hiitPhase==='rest'){ hiitDone++; if (hiitDone>=rounds){ stopHiit(); hiitStatus.textContent='DONE'; return; } hiitTotal=work; hiitSetPhase('work', work); return; }
+  }
+  function startHiit(){ stopHiit(); hiitPhase='ready'; hiitDone=0; nextHiit(); hiitTimer=setInterval(hiitLoop, 1000); }
+  function stopHiit(){ clearInterval(hiitTimer); hiitTimer=null; }
+  $('#hiitStart').addEventListener('click', startHiit); $('#hiitStop').addEventListener('click', stopHiit);
+
+  // simple beep using WebAudio
+  function beep(){
+    try { const ctx=new (window.AudioContext||window.webkitAudioContext)(); const o=ctx.createOscillator(); const g=ctx.createGain(); o.type='sine'; o.frequency.value=900; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime+0.01); o.start(); o.stop(ctx.currentTime+0.15); } catch(e){}
+  }
+
+  // =============== Planner: Week =================
+  const weekGrid = $('#weekGrid'); const weekRange = $('#weekRange');
+  let currentWeekStart = getWeekStart(new Date());
+  function getWeekStart(d){ const t=new Date(d); const day=(t.getDay()+6)%7; t.setDate(t.getDate()-day); t.setHours(0,0,0,0); return t; } // Monday start
+  function renderWeek(){ weekGrid.innerHTML=''; const start=new Date(currentWeekStart); const end=new Date(start); end.setDate(end.getDate()+6);
+    weekRange.textContent = `${start.toLocaleDateString()} – ${end.toLocaleDateString()}`;
+    for(let i=0;i<7;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const key=d.toISOString().slice(0,10); ensureDaily(key);
+      const cell=document.createElement('div'); cell.className='card stack'; cell.innerHTML = `
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <strong>${d.toLocaleDateString(undefined,{ weekday:'short'})}</strong>
+          <span class="muted">${key}</span>
+        </div>
+        <textarea rows="4" data-plan="${key}" placeholder="Plan / focus"></textarea>
+        <div class="row" style="gap:.4rem">
+          <button class="btn" data-add-wo="${key}">+ Workout</button>
+          <button class="btn" data-add-meal="${key}">+ Meal</button>
+        </div>
+        <div class="stack" style="max-height:160px;overflow:auto">
+          <table>
+            <thead><tr><th style="width:46%">Item</th><th>Info</th><th>Actions</th></tr></thead>
+            <tbody id="day-${key}"></tbody>
+          </table>
+        </div>`;
+      weekGrid.appendChild(cell);
+    }
+    // bind handlers after render
+    $$('[data-plan]').forEach(t => { const k=t.dataset.plan; t.value = state.daily[k].plan || ''; t.addEventListener('change', ()=>{ state.daily[k].plan=t.value; saveState(); }); });
+    $$('[data-add-wo]').forEach(b => b.addEventListener('click', ()=>{ $('#woDate').value = b.dataset.addWo; window.location.hash='#workouts'; switchTab('workouts'); }));
+    $$('[data-add-meal]').forEach(b => b.addEventListener('click', ()=>{ $('#mealDate').value = b.dataset.addMeal; window.location.hash='#meals'; switchTab('meals'); }));
+    renderDayTables();
+  }
+
+  function renderDayTables(){ // fill each day table from workouts/meals
+    Object.keys(state.daily).forEach(k=>{ const tb=$(`#day-${CSS.escape(k)}`); if(!tb) return; tb.innerHTML='';
+      const wos = state.workouts.filter(w=>w.date===k);
+      const meals = state.meals.filter(m=>m.date===k);
+      for(const w of wos){ const tr=document.createElement('tr'); tr.innerHTML=`<td>🏋️ ${w.title}</td><td>${w.minutes} min • ${w.calories} kcal</td><td><button class='btn' data-del-wo='${w.id}'>Delete</button></td>`; tb.appendChild(tr); }
+      for(const m of meals){ const tr=document.createElement('tr'); tr.innerHTML=`<td>🍽️ ${m.name}</td><td>${m.cal} kcal • P${m.p}/C${m.c}/F${m.f}</td><td><button class='btn' data-del-meal='${m.id}'>Delete</button></td>`; tb.appendChild(tr); }
+    });
+    $$('[data-del-wo]').forEach(b=> b.addEventListener('click', ()=>{ state.workouts = state.workouts.filter(w=> String(w.id)!==b.dataset.delWo ); saveState(); }));
+    $$('[data-del-meal]').forEach(b=> b.addEventListener('click', ()=>{ state.meals = state.meals.filter(m=> String(m.id)!==b.dataset.delMeal ); saveState(); }));
+  }
+
+  $('#prevWeek').addEventListener('click', ()=>{ currentWeekStart.setDate(currentWeekStart.getDate()-7); renderWeek(); });
+  $('#nextWeek').addEventListener('click', ()=>{ currentWeekStart.setDate(currentWeekStart.getDate()+7); renderWeek(); });
+
+  // =============== Workouts CRUD =================
+  const workoutTable = $('#workoutTable');
+  function renderWorkouts(){ workoutTable.innerHTML=''; const rows = state.workouts.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    for (const w of rows){ const tr=document.createElement('tr'); tr.innerHTML=`<td>${w.date}</td><td>${w.title}</td><td>${w.minutes}</td><td>${w.calories}</td><td>
+      <button class='btn' data-edit='${w.id}'>Edit</button> <button class='btn' data-remove='${w.id}'>Delete</button></td>`; workoutTable.appendChild(tr); }
+    $$('[data-remove]').forEach(b=> b.addEventListener('click', ()=>{ state.workouts = state.workouts.filter(x=> String(x.id)!==b.dataset.remove); saveState(); }));
+    $$('[data-edit]').forEach(b=> b.addEventListener('click', ()=>{
+      const w = state.workouts.find(x=> String(x.id)===b.dataset.edit); if(!w) return; $('#woDate').value=w.date; $('#woTitle').value=w.title; $('#woMinutes').value=w.minutes; $('#woCalories').value=w.calories; $('#woNotes').value=w.notes||''; state._editWorkout=w.id; switchTab('workouts');
+    }));
+  }
+  $('#addWorkout').addEventListener('click', ()=>{
+    const w={ id: state._editWorkout || Date.now(), date: $('#woDate').value || todayStr(), title: $('#woTitle').value || 'Workout', minutes: Number($('#woMinutes').value||0), calories: Number($('#woCalories').value||0), notes: $('#woNotes').value||'' };
+    if (state._editWorkout){ state.workouts = state.workouts.map(x=> x.id===state._editWorkout ? w : x); delete state._editWorkout; }
+    else { state.workouts.push(w); }
+    $('#woTitle').value=''; $('#woNotes').value=''; saveState();
+  });
+  $('#clearWorkout').addEventListener('click', ()=>{ $('#woTitle').value=''; $('#woNotes').value=''; $('#woMinutes').value='45'; $('#woCalories').value='300'; delete state._editWorkout; });
+
+  // =============== Meals CRUD =================
+  const mealTable = $('#mealTable');
+  function renderMeals(){ mealTable.innerHTML=''; const rows = state.meals.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    for (const m of rows){ const tr=document.createElement('tr'); tr.innerHTML=`<td>${m.date}</td><td>${m.name}</td><td>${m.cal}</td><td>${m.p}</td><td>${m.c}</td><td>${m.f}</td><td>
+      <button class='btn' data-edit-meal='${m.id}'>Edit</button> <button class='btn' data-remove-meal='${m.id}'>Delete</button></td>`; mealTable.appendChild(tr); }
+    $$('[data-remove-meal]').forEach(b=> b.addEventListener('click', ()=>{ state.meals = state.meals.filter(x=> String(x.id)!==b.dataset.removeMeal); saveState(); }));
+    $$('[data-edit-meal]').forEach(b=> b.addEventListener('click', ()=>{
+      const m = state.meals.find(x=> String(x.id)===b.dataset.editMeal); if(!m) return; $('#mealDate').value=m.date; $('#mealName').value=m.name; $('#mealCal').value=m.cal; $('#mealP').value=m.p; $('#mealC').value=m.c; $('#mealF').value=m.f; state._editMeal=m.id; switchTab('meals');
+    }));
+  }
+  $('#addMeal').addEventListener('click', ()=>{
+    const m={ id: state._editMeal || Date.now(), date: $('#mealDate').value || todayStr(), name: $('#mealName').value || 'Meal', cal: Number($('#mealCal').value||0), p: Number($('#mealP').value||0), c: Number($('#mealC').value||0), f: Number($('#mealF').value||0) };
+    if (state._editMeal){ state.meals = state.meals.map(x=> x.id===state._editMeal ? m : x); delete state._editMeal; }
+    else { state.meals.push(m); }
+    $('#mealName').value=''; saveState();
+  });
+  $('#clearMeal').addEventListener('click', ()=>{ $('#mealName').value=''; $('#mealCal').value='550'; $('#mealP').value='40'; $('#mealC').value='60'; $('#mealF').value='18'; delete state._editMeal; });
+
+  // =============== Exercise Library =================
+  const defaultExercises = [
+    { name:'Back Squat', cues:['Bar mid-foot','Knees out','Depth parallel'], reps:'5×5 or 4×8' },
+    { name:'Bench Press', cues:['Scap retracted','Feet planted','Bar path slight arc'], reps:'5×5 or 4×8' },
+    { name:'Deadlift', cues:['Neutral spine','Hips & shoulders rise together','Lockout with glutes'], reps:'3×5 or 5×3' },
+    { name:'Overhead Press', cues:['Tight core','Head through','Squeeze glutes'], reps:'5×5 or 4×8' },
+    { name:'Row', cues:['Flat back','Elbows tuck','Squeeze lats'], reps:'4×8–10' },
+    { name:'Pull-up', cues:['Full hang','Drive elbows down','Don’t swing'], reps:'3×AMRAP' },
+    { name:'Lunge', cues:['Front heel grounded','Knee tracks toes','Upright torso'], reps:'3×10/leg' },
+    { name:'Plank', cues:['Ribs down','Glutes on','Neutral neck'], reps:'3×45–60s' },
+  ];
+
+  function renderLibrary(){ const list=$('#exerciseList'); list.innerHTML='';
+    for (const ex of defaultExercises){ const item=document.createElement('details'); const sum=document.createElement('summary'); sum.textContent=ex.name+` • ${ex.reps}`; item.appendChild(sum); const div=document.createElement('div'); div.className='stack';
+      const cueList=document.createElement('ul'); ex.cues.forEach(c=>{ const li=document.createElement('li'); li.textContent=c; cueList.appendChild(li); }); div.appendChild(cueList);
+      item.appendChild(div); list.appendChild(item); }
+    $('#libraryNotes').value = state.libraryNotes || '';
+  }
+  $('#saveLibNotes').addEventListener('click', ()=>{ state.libraryNotes = $('#libraryNotes').value || ''; saveState(); });
+
+  // =============== Tabs =================
+  function switchTab(id){ $$('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===id)); $$('.tabpanel').forEach(p=>p.classList.toggle('hidden', p.dataset.panel!==id)); }
+  $$('.tab').forEach(t=> t.addEventListener('click', ()=> switchTab(t.dataset.tab)) );
+
+  // Deep-link tab by hash
+  function applyHash(){ const h=location.hash.replace('#',''); if(['week','workouts','meals','library'].includes(h)) switchTab(h); }
+  window.addEventListener('hashchange', applyHash);
+
+  // =============== Export / Import =================
+  $('#exportData').addEventListener('click', ()=>{
+    const data = JSON.stringify(state, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download = `fitforge-export-${todayStr()}.json`; a.click(); URL.revokeObjectURL(url);
+  });
+  $('#importFile').addEventListener('change', (e)=>{
+    const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ try { const data=JSON.parse(reader.result); Object.assign(state, data); saveState(); alert('Import successful'); } catch { alert('Invalid file'); } }; reader.readAsText(file);
+  });
+
+  // =============== Charts =================
+  let chartBW, chartMin, chartKcal;
+  function chartDataBW(){ const arr = state.bodyweight.slice().sort((a,b)=> a.date.localeCompare(b.date)); return { labels: arr.map(x=>x.date), datasets: [{ label:'kg', data: arr.map(x=>x.kg), tension:.2, fill:false }]}; }
+  function chartDataMin(){ // group by date
+    const m = new Map(); for (const w of state.workouts){ m.set(w.date, (m.get(w.date)||0)+Number(w.minutes||0)); }
+    const labels=[...m.keys()].sort(); return { labels, datasets: [{ label:'minutes', data: labels.map(k=>m.get(k)), tension:.2, fill:true }]}; }
+  function chartDataKcal(){ // calories in vs out by date
+    const inMap=new Map(); for (const meal of state.meals){ inMap.set(meal.date, (inMap.get(meal.date)||0)+Number(meal.cal||0)); }
+    const outMap=new Map(); for (const w of state.workouts){ outMap.set(w.date, (outMap.get(w.date)||0)+Number(w.calories||0)); }
+    const labels=[...new Set([...inMap.keys(), ...outMap.keys()])].sort();
+    return { labels, datasets: [
+      { label:'Calories In', data: labels.map(k=>inMap.get(k)||0), type:'bar', order:2 },
+      { label:'Calories Out', data: labels.map(k=>outMap.get(k)||0), type:'bar', order:2 },
+      { label:'Net (In - Out)', data: labels.map(k=> (inMap.get(k)||0)-(outMap.get(k)||0) ), type:'line', order:1, tension:.2 }
+    ]}; }
+
+  function initCharts(){
+    if (chartBW) { chartBW.destroy(); chartMin.destroy(); chartKcal.destroy(); }
+    chartBW = new Chart($('#chartBW'), { type:'line', data: chartDataBW(), options:{ responsive:true, plugins:{ legend:{ display:false } } } });
+    chartMin = new Chart($('#chartMin'), { type:'line', data: chartDataMin(), options:{ responsive:true } });
+    chartKcal = new Chart($('#chartKcal'), { type:'bar', data: chartDataKcal(), options:{ responsive:true } });
+  }
+
+  // =============== Bodyweight add =================
+  $('#addBW').addEventListener('click', ()=>{ const date=$('#bwDate').value||todayStr(); const kg=Number($('#bwValue').value||0); if(!kg){ alert('Enter weight'); return; } const i=state.bodyweight.findIndex(x=>x.date===date); if(i>=0) state.bodyweight[i].kg=kg; else state.bodyweight.push({ date, kg }); saveState(); });
+
+  // =============== Rendering =================
+  function renderAll(){
+    applyTheme();
+    computeStats();
+    updateStreak();
+    loadMetricsUI();
+    updateDailyUI();
+    renderWeek();
+    renderWorkouts();
+    renderMeals();
+    renderLibrary();
+    initCharts();
+  }
+
+  // Initial boot
+  document.addEventListener('DOMContentLoaded', ()=>{
+    // Defaults
+    $('#woDate').value = todayStr();
+    $('#mealDate').value = todayStr();
+    $('#bwDate').value = todayStr();
+    renderAll();
+    applyHash();
+  });
+
+  
+  
+  </script>
+  <script>
+  // your full JS code here
+  // =============== Timers =================
+// Stopwatch
+let swStartTime = 0, swElapsed = 0, swTimer = null, swLapCount = 0;
+const swDisplay = $('#stopwatchDisplay');
+const swLaps = $('#swLaps');
+function swUpdate() {
+  const t = Date.now() - swStartTime + swElapsed;
+  const ms = Math.floor((t%1000)/10).toString().padStart(2,'0');
+  const s = Math.floor(t/1000)%60;
+  const m = Math.floor(t/60000);
+  swDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${ms}`;
+}
+$('#swStart').addEventListener('click', ()=>{ if(swTimer) return; swStartTime = Date.now(); swTimer=setInterval(swUpdate,10); });
+$('#swStop').addEventListener('click', ()=>{ if(!swTimer) return; clearInterval(swTimer); swTimer=null; swElapsed += Date.now()-swStartTime; });
+$('#swReset').addEventListener('click', ()=>{ clearInterval(swTimer); swTimer=null; swElapsed=0; swStartTime=0; swLapCount=0; swLaps.innerHTML=''; swDisplay.textContent='00:00.00'; });
+$('#swLap').addEventListener('click', ()=>{
+  if(!swTimer && !swElapsed) return;
+  swLapCount++;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${swLapCount}</td><td>${swDisplay.textContent}</td><td>${swDisplay.textContent}</td>`;
+  swLaps.prepend(tr);
+});
+
+// Countdown
+let cdTimer=null, cdTotal=0, cdRemain=0; 
+const cdDisplay = $('#countdownDisplay');
+function cdTick() {
+  cdRemain--;
+  const m=Math.floor(cdRemain/60), s=cdRemain%60;
+  cdDisplay.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if(cdRemain<=0){ clearInterval(cdTimer); cdTimer=null; beep(); }
+}
+$('#cdStart').addEventListener('click', ()=>{
+  const m=Number($('#cdMin').value||0), s=Number($('#cdSec').value||0);
+  cdTotal = m*60+s; if(cdTotal<=0) return;
+  clearInterval(cdTimer); cdRemain=cdTotal;
+  cdDisplay.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  cdTimer = setInterval(cdTick,1000);
+});
+$('#cdPause').addEventListener('click', ()=>{ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; }});
+$('#cdReset').addEventListener('click', ()=>{ clearInterval(cdTimer); cdTimer=null; cdRemain=0; cdDisplay.textContent='00:00'; });
+
+// HIIT
+let hiitTimer=null, hiitPhase='ready', hiitLeft=0, hiitTotal=1, hiitDone=0;
+const hiitStatus=$('#hiitStatus'), hiitTime=$('#hiitTime'), hiitProgress=$('#hiitProgress');
+function hiitSetPhase(p,secs){
+  hiitPhase=p; hiitLeft=secs;
+  hiitStatus.textContent=p.toUpperCase();
+  if(p==='work') hiitStatus.style.background='linear-gradient(135deg,var(--good),#34d399)';
+  else if(p==='rest') hiitStatus.style.background='linear-gradient(135deg,var(--warn),#fbbf24)';
+  else hiitStatus.style.background='var(--glass)';
+  hiitTick();
+}
+function hiitTick(){
+  hiitTime.textContent = new Date(hiitLeft*1000).toISOString().substr(14,5);
+  hiitProgress.value = Math.max(0, Math.min(100,(1-hiitLeft/hiitTotal)*100));
+  if(hiitLeft<=0){ beep(); nextHiit(); return; }
+  hiitLeft--;
+}
+function hiitLoop(){ hiitTick(); }
+function nextHiit(){
+  const rounds=Number($('#hiitRounds').value||1),
+        work=Number($('#hiitWork').value||20),
+        rest=Number($('#hiitRest').value||10),
+        warm=Number($('#hiitWarmup').value||0);
+  if(hiitPhase==='ready'){ if(warm>0){ hiitTotal=warm; hiitSetPhase('warmup',warm); } else { hiitTotal=work; hiitSetPhase('work',work); } return; }
+  if(hiitPhase==='warmup'){ hiitTotal=work; hiitSetPhase('work',work); return; }
+  if(hiitPhase==='work'){ hiitTotal=rest; hiitSetPhase('rest',rest); return; }
+  if(hiitPhase==='rest'){ hiitDone++; if(hiitDone>=rounds){ stopHiit(); hiitStatus.textContent='DONE'; return; } hiitTotal=work; hiitSetPhase('work',work); return; }
+}
+function startHiit(){ stopHiit(); hiitPhase='ready'; hiitDone=0; nextHiit(); hiitTimer=setInterval(hiitLoop,1000); }
+function stopHiit(){ clearInterval(hiitTimer); hiitTimer=null; }
+$('#hiitStart').addEventListener('click', startHiit);
+$('#hiitStop').addEventListener('click', stopHiit);
+
+// simple beep using WebAudio
+function beep(){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.value=900;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.001,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.2,ctx.currentTime+0.01);
+    o.start(); o.stop(ctx.currentTime+0.15);
+  }catch(e){}
+}
+
+// =============== Planner: Week =================
+const weekGrid=$('#weekGrid'); const weekRange=$('#weekRange');
+let currentWeekStart = getWeekStart(new Date());
+function getWeekStart(d){ const t=new Date(d); const day=(t.getDay()+6)%7; t.setDate(t.getDate()-day); t.setHours(0,0,0,0); return t; }
+function renderWeek(){
+  weekGrid.innerHTML=''; const start=new Date(currentWeekStart), end=new Date(start);
+  end.setDate(end.getDate()+6);
+  weekRange.textContent = `${start.toLocaleDateString()} – ${end.toLocaleDateString()}`;
+  for(let i=0;i<7;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const key=d.toISOString().slice(0,10); ensureDaily(key);
+    const cell=document.createElement('div'); cell.className='card stack';
+    cell.innerHTML = `
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <strong>${d.toLocaleDateString(undefined,{ weekday:'short'})}</strong>
+        <span class="muted">${key}</span>
+      </div>
+      <textarea rows="4" data-plan="${key}" placeholder="Plan / focus"></textarea>
+      <div class="row" style="gap:.4rem">
+        <button class="btn" data-add-wo="${key}">+ Workout</button>
+        <button class="btn" data-add-meal="${key}">+ Meal</button>
+      </div>
+      <div class="stack" style="max-height:160px;overflow:auto">
+        <table>
+          <thead><tr><th style="width:46%">Item</th><th>Info</th><th>Actions</th></tr></thead>
+          <tbody id="day-${key}"></tbody>
+        </table>
+      </div>`;
+    weekGrid.appendChild(cell);
+  }
+  // bind handlers
+  $$('[data-plan]').forEach(t=>{ const k=t.dataset.plan; t.value=state.daily[k].plan||''; t.addEventListener('change',()=>{ state.daily[k].plan=t.value; saveState(); }); });
+  $$('[data-add-wo]').forEach(b=>b.addEventListener('click',()=>{ $('#woDate').value=b.dataset.addWo; window.location.hash='#workouts'; switchTab('workouts'); }));
+  $$('[data-add-meal]').forEach(b=>b.addEventListener('click',()=>{ $('#mealDate').value=b.dataset.addMeal; window.location.hash='#meals'; switchTab('meals'); }));
+  renderDayTables();
+}
+function renderDayTables(){
+  Object.keys(state.daily).forEach(k=>{
+    const tb=$( `#day-${CSS.escape(k)}` ); if(!tb) return; tb.innerHTML='';
+    const wos = state.workouts.filter(w=>w.date===k);
+    const meals = state.meals.filter(m=>m.date===k);
+    for(const w of wos){ const tr=document.createElement('tr'); tr.innerHTML=`<td>🏋️ ${w.title}</td><td>${w.minutes} min • ${w.calories} kcal</td><td><button class='btn' data-del-wo='${w.id}'>Delete</button></td>`; tb.appendChild(tr);}
+    for(const m of meals){ const tr=document.createElement('tr'); tr.innerHTML=`<td>🍽️ ${m.name}</td><td>${m.cal} kcal • P${m.p}/C${m.c}/F${m.f}</td><td><button class='btn' data-del-meal='${m.id}'>Delete</button></td>`; tb.appendChild(tr);}
+  });
+  // delete handlers
+  $$('[data-del-wo]').forEach(b=>b.addEventListener('click',()=>{ state.workouts=state.workouts.filter(w=>String(w.id)!==b.dataset.delWo); saveState(); renderWeek(); renderWorkouts(); initCharts(); }));
+  $$('[data-del-meal]').forEach(b=>b.addEventListener('click',()=>{ state.meals=state.meals.filter(m=>String(m.id)!==b.dataset.delMeal); saveState(); renderWeek(); renderMeals(); initCharts(); }));
+}
+$('#prevWeek').addEventListener('click',()=>{ currentWeekStart.setDate(currentWeekStart.getDate()-7); renderWeek(); });
+$('#nextWeek').addEventListener('click',()=>{ currentWeekStart.setDate(currentWeekStart.getDate()+7); renderWeek(); });
+
+// Workouts & Meals CRUD are already functional (add/edit/delete handled above) 
+
+// Bodyweight
+$('#addBW').addEventListener('click', ()=>{
+  const date=$('#bwDate').value||todayStr();
+  const kg=Number($('#bwValue').value||0);
+  if(!kg){ alert('Enter weight'); return; }
+  const i=state.bodyweight.findIndex(x=>x.date===date);
+  if(i>=0) state.bodyweight[i].kg=kg;
+  else state.bodyweight.push({date,kg});
+  saveState(); initCharts();
+});
+
+// Export / Import
+$('#exportData').addEventListener('click',()=>{
+  const data=JSON.stringify(state,null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`fitforge-export-${todayStr()}.json`; a.click(); URL.revokeObjectURL(url);
+});
+$('#importFile').addEventListener('change',(e)=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{ try{ const data=JSON.parse(reader.result); Object.assign(state,data); saveState(); alert('Import successful'); renderAll(); } catch { alert('Invalid file'); } };
+  reader.readAsText(file);
+});
+
+// Tabs
+$$('.tab').forEach(t=> t.addEventListener('click',()=> switchTab(t.dataset.tab)));
+function applyHash(){ const h=location.hash.replace('#',''); if(['week','workouts','meals','library'].includes(h)) switchTab(h); }
+window.addEventListener('hashchange',applyHash);
+
+// Initial render
+document.addEventListener('DOMContentLoaded',()=>{
+  $('#woDate').value=todayStr();
+  $('#mealDate').value=todayStr();
+  $('#bwDate').value=todayStr();
+  renderAll();
+  applyHash();
+});
+
+</script>
+</body>
+</html>

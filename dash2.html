@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MyPersonalHub Unified Dashboard</title>
+<style>
+  :root {
+    --primary-color: #264653;
+    --primary-light: #2a9d8f;
+    --accent-color: #e76f51;
+    --background: #f0f3f5;
+    --card-bg: white;
+    --text-dark: #1e212d;
+    --text-muted: #61707b;
+    --border-radius: 12px;
+    --shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.1);
+    --transition: 0.3s ease-in-out;
+    --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    --font-header: 'Poppins', sans-serif;
+  }
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: var(--font-main);
+    background-color: var(--background);
+    color: var(--text-dark);
+    height: 100vh;
+  }
+  h1,h2,h3 {
+    font-family: var(--font-header);
+    font-weight: 700;
+    user-select: none;
+  }
+  h1 {
+    font-size: 2.7rem;
+    text-align: center;
+    color: var(--primary-color);
+    margin-top: 2rem;
+  }
+  #container {
+    max-width: 1400px;
+    height: calc(100vh - 4rem);
+    margin: 2rem auto;
+    display: flex;
+    gap: 1.8rem;
+  }
+  #sidebar {
+    width: 260px;
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-soft);
+    padding: 2rem 1.6rem;
+    display: flex;
+    flex-direction: column;
+  }
+  #sidebar h2 {
+    margin-bottom: 2rem;
+    font-weight: 900;
+    font-size: 1.9rem;
+    color: var(--primary-color);
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: var(--primary-color);
+    padding: 12px 20px;
+    border-radius: var(--border-radius);
+    cursor: pointer;
+    border-left: 4px solid transparent;
+    transition: background-color var(--transition), border-left-color var(--transition);
+    text-decoration:none;
+  }
+  nav a:hover, nav a.active {
+    background-color: var(--primary-light);
+    color: white;
+    border-left-color: var(--accent-color);
+  }
+  .icon {
+    font-size: 1.5rem;
+  }
+  #mainContent {
+    flex-grow: 1;
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius);
+    padding: 2rem 2.3rem;
+    box-shadow: var(--shadow-soft);
+    overflow-y: auto;
+  }
+  #summaryCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1.6rem;
+    margin-bottom: 1.8rem;
+  }
+  .summary-card {
+    background-color: var(--background);
+    border-radius: var(--border-radius);
+    padding: 1.7rem 1.9rem;
+    text-align: center;
+    box-shadow: 0 2px 14px #9aaecf33;
+    user-select: none;
+  }
+  .summary-card h3 {
+    color: var(--primary-light);
+    font-weight: 700;
+    margin-bottom: 0.6rem;
+  }
+  .summary-card p {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--accent-color);
+    margin: 0;
+  }
+  #quickActions {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 2rem;
+    user-select: none;
+  }
+  #quickActions button {
+    background-color: var(--primary-light);
+    border: none;
+    color: white;
+    font-weight: 700;
+    padding: 14px 26px;
+    border-radius: var(--border-radius);
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-grow: 1;
+    min-width: 170px;
+    max-width: 220px;
+    transition: background-color var(--transition);
+  }
+  #quickActions button:hover {
+    background-color: var(--accent-color);
+  }
+  #activityFeed {
+    font-family: var(--font-main);
+    font-size: 1rem;
+    line-height: 1.48;
+    color: var(--primary-color);
+    background-color: var(--background);
+    padding: 1.4rem 1.8rem;
+    border-radius: var(--border-radius);
+    max-height: 330px;
+    overflow-y: auto;
+    box-shadow: inset 0 6px 13px #9fb6cb44;
+    user-select: text;
+  }
+  #activityFeed p {
+    margin-bottom: 13px;
+  }
+  #notifications {
+    background-color: var(--background);
+    border-radius: var(--border-radius);
+    box-shadow: inset 0 5px 20px #9db4ca44;
+    padding: 1.4rem 2rem;
+    margin-top: 1rem;
+    color: var(--accent-color);
+    font-size: 1.1rem;
+    user-select: none;
+  }
+  #notifications ul {
+    list-style: none;
+    padding-left: 1.2rem;
+  }
+  #notifications ul li {
+    font-weight: 600;
+    margin-bottom: 0.45rem;
+  }
+  @media (max-width: 900px) {
+    #container {
+      flex-direction: column;
+      max-width: 96vw;
+    }
+    #sidebar {
+      width: 100%;
+      flex-direction: row;
+      justify-content: space-around;
+      padding: 1rem 0.5rem;
+      box-shadow: none;
+      border-bottom: 1px solid #c8d0da;
+    }
+    #sidebar h2 {
+      display: none;
+    }
+    nav a {
+      font-size: 0.95rem;
+      padding: 10px 12px;
+    }
+    nav a:hover, nav a.active {
+      border-bottom: 3px solid var(--accent-color);
+      border-left: none;
+      background-color: transparent;
+      color: var(--accent-color);
+    }
+    #mainContent {
+      height: auto;
+      max-height: none;
+      padding: 1rem 1rem;
+    }
+    #summaryCards {
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    #quickActions {
+      flex-wrap: wrap;
+    }
+    #quickActions button {
+      min-width: 48%;
+      max-width: unset;
+      justify-content: center;
+    }
+    #activityFeed {
+      max-height: 260px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="container" role="application">
+  <aside id="sidebar" aria-label="Navigation menu">
+    <h2>Node's Sphere</h2>
+    <nav>
+      <a href="diarymain.html" class="button active" aria-current="page" tabindex="0"><span class="icon">📝</span> Diary</a>
+      <a href="finance.html" class="button" tabindex="0"><span class="icon">💰</span> Finance</a>
+      <a href="fitness.html" class="button" tabindex="0"><span class="icon">🏋️‍♂️</span> Fitness</a>
+      <a href="goal.html" class="button" tabindex="0"><span class="icon">🎯</span> Goals</a>
+      <a href="LdDtmain.html" class="button" tabindex="0"><span class="icon">📊</span> Lends & Debts</a>
+      <a href="docvault.html" class="button" tabindex="0"><span class="icon">📂</span> Doc Vault</a>
+      <a href="https://store-it-web.vercel.app/" class="button" tabindex="0" target="_blank" rel="noopener noreferrer">
+  <span class="icon">☁️</span> StoreIt
+</a>
+
+    </nav>
+  </aside>
+  <main id="mainContent" tabindex="0" aria-live="polite" aria-atomic="true" role="main">
+    <h1>Welcome back!</h1>
+    <section id="summaryCards" aria-label="Summary cards">
+      <div class="summary-card" aria-label="Diary Notes count" tabindex="0">
+        <h3>Diary Notes</h3>
+        <p id="summaryDiary">Loading...</p>
+      </div>
+      <div class="summary-card" aria-label="Finance Net Balance" tabindex="0">
+        <h3>Finance Net Balance</h3>
+        <p id="summaryFinance">Loading...</p>
+      </div>
+      <div class="summary-card" aria-label="Fitness Hours" tabindex="0">
+        <h3>Fitness Hours</h3>
+        <p id="summaryFitness">Loading...</p>
+      </div>
+      <div class="summary-card" aria-label="Goals Progress" tabindex="0">
+        <h3>Goals Progress</h3>
+        <p id="summaryGoals">Loading...</p>
+      </div>
+      <div class="summary-card" aria-label="Lends and Debts net" tabindex="0">
+        <h3>Lends & Debts Net</h3>
+        <p id="summaryLendsDebts">Loading...</p>
+      </div>
+    </section>
+    <section id="quickActions" aria-label="Quick add actions">
+      <button onclick="location.href='diarymain.html'"><span class="btn-icon">📝</span> New Note</button>
+      <button onclick="location.href='finance.html'"><span class="btn-icon">💰</span> New Transaction</button>
+      <button onclick="location.href='fitness.html'"><span class="btn-icon">🏋️‍♂️</span> New Workout</button>
+      <button onclick="location.href='goal.html'"><span class="btn-icon">🎯</span> New Goal</button>
+      <button onclick="location.href='LdDtmain.html'"><span class="btn-icon">📊</span> New Lend/Debt</button>
+    </section>
+    <section id="activity" aria-label="Recent Activity Feed">
+      <h2>Recent Activity</h2>
+      <div id="activityFeed" tabindex="0" aria-live="polite" role="region">Loading...</div>
+    </section>
+    <section id="notifications" aria-label="Notifications">
+      <h2>Notifications</h2>
+      <ul id="notificationsList" role="list"></ul>
+    </section>
+  </main>
+</div>
+<script>
+  function safeParse(json){
+    try { return JSON.parse(json); }catch(e){ return null; }
+  }
+  function getDiaryNotesCount(){
+    const state = safeParse(localStorage.getItem("myNotebookApp"));
+    if(state && Array.isArray(state.notes)) return state.notes.length;
+    return 0;
+  }
+  function getFinanceNetBalance(){
+    const state = safeParse(localStorage.getItem("myPersonalHubfinancemergedv3"));
+    if(state && Array.isArray(state.transactions)){
+      let income=0, expense=0;
+      state.transactions.forEach(tx=>{
+        if(tx.type==="income") income += Number(tx.amount)||0;
+        else if(tx.type==="expense") expense += Number(tx.amount)||0;
+      });
+      return income - expense;
+    }
+    return 0;
+  }
+  function getFitnessHours(){
+    const state = safeParse(localStorage.getItem("fitforgestate"));
+    if(state && Array.isArray(state.workouts)){
+      const mins = state.workouts.reduce((a,w)=>a + (Number(w.minutes)||0),0);
+      return (mins/60).toFixed(1);
+    }
+    return "1";
+  }
+  function getGoalsProgressPercent(){
+    const state = safeParse(localStorage.getItem("goalforgev1"));
+    if(state && Array.isArray(state.goals)){
+      let total = state.goals.length;
+      if(total === 0) return 0;
+      let completed = 0;
+      state.goals.forEach(g=>{
+        if(Array.isArray(g.todos) && g.todos.length > 0 && g.todos.every(t=>t.done)) completed++;
+      });
+      return Math.round(100 * completed / total);
+    }
+    return 50;
+  }
+  function getLendsDebtsNet(){
+    const state = safeParse(localStorage.getItem("lendDebtTrackerEntries"));
+    if(Array.isArray(state)){
+      let net=0;
+      state.forEach(en=>{
+        if(en.status !== "settled"){
+          if(en.type==="lend") net += Number(en.amount)||0;
+          else if(en.type==="debt") net -= Number(en.amount)||0;
+        }
+      });
+      return net;
+    }
+    return 0;
+  }
+  function getRecentActivity(){
+    const acts = [];
+    const diary = safeParse(localStorage.getItem("myNotebookApp"));
+    if(diary && diary.notes){
+      diary.notes.slice(-5).forEach(n=>acts.push(`📝 Diary note: ${n.title||"Untitled"}`));
+    }
+    const finance = safeParse(localStorage.getItem("myPersonalHubfinancemergedv3"));
+    if(finance && finance.transactions){
+      finance.transactions.slice(-5).forEach(tx=>{
+        acts.push(`${tx.type==="income"?"💰 Income: ":"💸 Expense: "}${tx.amount} (${tx.category||"Misc"})`);
+      });
+    }
+    const fitness = safeParse(localStorage.getItem("fitforgestate"));
+    if(fitness && fitness.workouts){
+      fitness.workouts.slice(-5).forEach(w=>{
+        acts.push(`🏋️ Workout: ${w.type||"Unknown"} ${w.minutes||"?"} mins`);
+      });
+    }
+    const goals = safeParse(localStorage.getItem("goalforgev1"));
+    if(goals && goals.goals){
+      goals.goals.slice(-5).forEach(g=>acts.push(`🎯 Goal: ${g.title||"Untitled"} (${g.status||"pending"})`));
+    }
+    const lends = safeParse(localStorage.getItem("lendDebtTrackerEntries")) || [];
+    lends.slice(-5).forEach(en=>{
+      acts.push(`${en.type==="lend"?"📈 Lent: ":"📉 Debt: "}${en.amount} (${en.name||"Unknown"})`);
+    });
+    return acts.slice(0,10);
+  }
+  function getNotifications(){
+    const notes = [];
+    const goalsState = safeParse(localStorage.getItem("goalforgev1")) || {};
+    (goalsState.goals || []).forEach(g=>{
+      if(g.status!=="completed"){
+        const dueDate = new Date(g.targetDate);
+        const now = new Date();
+        const diff = Math.floor((dueDate-now)/(1000*3600*24));
+        if(diff<4 && diff>=0) notes.push(`Goal '${g.title}' due in ${diff} day(s)`);
+        else if(diff < 0) notes.push(`Goal '${g.title}' overdue by ${-diff} day(s)`);
+      }
+    });
+    const lendsState = safeParse(localStorage.getItem("lendDebtTrackerEntries")) || [];
+    lendsState.forEach(en=>{
+      if(en.status!=="settled" && en.dueDate){
+        let due = new Date(en.dueDate);
+        let now = new Date();
+        let diff = Math.floor((now - due)/(1000*3600*24));
+        if(diff > 0) notes.push(`Lend/Debt with '${en.name}' overdue by ${diff} day(s)`);
+      }
+    });
+    return notes.length?notes:["All caught up!"];
+  }
+  function formatCurrency(num){
+    if(num === null || num === undefined) return "₹0";
+    num = Number(num);
+    return "₹" + num.toLocaleString('en-IN',{minimumFractionDigits:2});
+  }
+  function updateDashboard(){
+    document.getElementById("summaryDiary").textContent = getDiaryNotesCount();
+    document.getElementById("summaryFinance").textContent = formatCurrency(getFinanceNetBalance());
+    document.getElementById("summaryFitness").textContent = getFitnessHours() + " hrs";
+    document.getElementById("summaryGoals").textContent = getGoalsProgressPercent() + " %";
+    document.getElementById("summaryLendsDebts").textContent = formatCurrency(getLendsDebtsNet());
+
+    const activityFeed = document.getElementById("activityFeed");
+    const acts = getRecentActivity();
+    activityFeed.innerHTML = '';
+    acts.forEach(a=>{
+      const p = document.createElement("p");
+      p.textContent = "• " + a;
+      activityFeed.appendChild(p);
+    });
+
+    const notifList = document.getElementById("notificationsList");
+    notifList.innerHTML = '';
+    const notes = getNotifications();
+    notes.forEach(n=>{
+      const li = document.createElement("li");
+      li.textContent = n;
+      notifList.appendChild(li);
+    });
+  }
+
+  window.addEventListener("load", updateDashboard);
+</script>
+// added later for accurate finance details on dashsboard
+
+<script>
+  const FINANCE_KEY = "myPersonalHub_finance_merged_v3";
+
+  function getFinanceNetBalance() {
+    try {
+      const raw = localStorage.getItem(FINANCE_KEY);
+      if (!raw) return 0;
+      const state = JSON.parse(raw);
+
+      // calculate total income and expenses
+      const totalInc = state.transactions
+        .filter(t => t.type === "income")
+        .reduce((s, t) => s + Number(t.amount || 0), 0);
+
+      const totalExp = state.transactions
+        .filter(t => t.type === "expense")
+        .reduce((s, t) => s + Number(t.amount || 0), 0);
+
+      return totalInc - totalExp;
+    } catch (e) {
+      console.error("Error reading finance state", e);
+      return 0;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const bal = getFinanceNetBalance();
+    document.getElementById("summaryFinance").textContent =
+      bal.toLocaleString(undefined, { style: "currency", currency: "USD" });
+  });
+</script>
+
+// this added to show the accurate goal details on dashboard 
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const summaryContainer = document.getElementById("summaryGoals");
+  if (!summaryContainer) return;
+
+  // Fetch stored goals from the same key used in goal.html
+  const storedData = localStorage.getItem("goalforge_v1");
+  if (!storedData) {
+    summaryContainer.innerHTML = `<p style="color:#888;">No goals yet. Add some in the Goals page!</p>`;
+    return;
+  }
+
+  let parsed;
+  try { parsed = JSON.parse(storedData); } 
+  catch(e) { summaryContainer.textContent = "Error reading stored goals."; return; }
+
+  // Some versions may have data inside .goals or .state
+  const goals = parsed.goals || parsed || [];
+
+  if (!goals.length) {
+    summaryContainer.innerHTML = `<p style="color:#888;">No goals found.</p>`;
+    return;
+  }
+
+  // Clear the "Loading..." text
+  summaryContainer.innerHTML = "";
+
+  goals.forEach(goal => {
+    const goalDiv = document.createElement("div");
+    goalDiv.style.marginBottom = "14px";
+
+    const name = document.createElement("div");
+    name.textContent = goal.name || "Untitled Goal";
+    name.style.fontWeight = "600";
+    name.style.marginBottom = "4px";
+
+    const barContainer = document.createElement("div");
+    barContainer.style.height = "10px";
+    barContainer.style.background = "#e5e7eb";
+    barContainer.style.borderRadius = "6px";
+    barContainer.style.overflow = "hidden";
+
+    const bar = document.createElement("div");
+    bar.style.width = (goal.progress || 0) + "%";
+    bar.style.height = "100%";
+    bar.style.background = "linear-gradient(90deg,#6366f1,#06b6d4)";
+    bar.style.transition = "width 0.4s ease";
+
+    const percent = document.createElement("div");
+    percent.textContent = (goal.progress || 0) + "%";
+    percent.style.fontSize = "0.85rem";
+    percent.style.color = "#555";
+    percent.style.marginTop = "4px";
+
+    barContainer.appendChild(bar);
+    goalDiv.appendChild(name);
+    goalDiv.appendChild(barContainer);
+    goalDiv.appendChild(percent);
+    summaryContainer.appendChild(goalDiv);
+  });
+});
+</script>
+
+
+
+</body>
+</html>

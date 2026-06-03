@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GoalForge — Advanced Goal & To-Do Studio</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <meta name="color-scheme" content="light dark">
+
+  <style>
+    /* ---------- Core design tokens ---------- */
+    :root{
+      --bg: linear-gradient(180deg,#f7fbff,#eef2ff);
+      --card: rgba(255,255,255,0.9);
+      --muted: #6b7280;
+      --accent1: #6366f1;
+      --accent2: #06b6d4;
+      --success: #10b981;
+      --danger: #ef4444;
+      --glass: rgba(255,255,255,0.6);
+      --radius: 14px;
+      --shadow-soft: 0 10px 30px rgba(2,6,23,0.08);
+      --shadow-strong: 0 18px 48px rgba(2,6,23,0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Segoe UI Mono", monospace;
+    }
+    .dark{
+      --bg: linear-gradient(180deg,#071226,#031827);
+      --card: rgba(6,10,20,0.65);
+      --muted: #94a3b8;
+      --glass: rgba(255,255,255,0.03);
+      --shadow-soft: 0 10px 30px rgba(0,0,0,0.6);
+      --shadow-strong: 0 24px 64px rgba(0,0,0,0.7);
+    }
+
+    html,body{ height:100%; font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+
+    body{
+      min-height:100vh;
+      background: var(--bg);
+      transition: background .35s;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      color: #0f172a;
+    }
+    .dark body{ color: #e6eef8; }
+
+    /* cards + glass */
+    .card{
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(15,23,42,0.03);
+      backdrop-filter: blur(8px) saturate(120%);
+    }
+    .glass{
+      background: linear-gradient(180deg,var(--glass), rgba(255,255,255,0.02));
+      border-radius: 12px;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    /* fancy underline used on headings */
+    .fancy-underline{ position:relative; display:inline-block; padding-bottom:.35rem; }
+    .fancy-underline:after{
+      content:'';
+      position:absolute; left:0; bottom:0; height:4px; width:72px;
+      background: linear-gradient(90deg,var(--accent1), var(--accent2));
+      border-radius:999px; transform-origin:left; transform:scaleX(.92);
+      transition: transform .28s cubic-bezier(.2,.9,.3,1);
+    }
+    .fancy-underline:hover:after{ transform:scaleX(1.06); }
+
+    /* progress bar */
+    .progress-track{ height:10px; background: linear-gradient(90deg, rgba(2,6,23,0.03), rgba(2,6,23,0.02)); border-radius:999px; overflow:hidden; }
+    .progress-fill{ display:block; height:100%; width:0%; border-radius:999px; transition: width .6s cubic-bezier(.2,.9,.3,1); background: linear-gradient(90deg,var(--accent1),var(--accent2)); }
+
+    /* circular ring */
+    .ring-wrap{ width:120px; height:120px; display:grid; place-items:center; position:relative; }
+    .ring-svg{ transform: rotate(-90deg); }
+    .ring-bg{ stroke: rgba(2,6,23,0.06); stroke-width:12; fill:none; }
+    .ring-fg{ stroke-width:12; stroke-linecap:round; fill:none; transition: stroke-dashoffset .6s cubic-bezier(.2,.9,.3,1); stroke: url(#gradRing); }
+
+    /* todo row hover */
+    .todo-row{ transition: transform .18s ease, box-shadow .18s ease, background .18s; }
+    .todo-row:hover{ transform: translateY(-6px); box-shadow: var(--shadow-strong); }
+
+    /* draggable indication */
+    .dragging{ opacity:.92; transform: scale(.995) rotate(.2deg); }
+
+    /* toast */
+    #toast{
+      position: fixed; right: 22px; bottom: 22px; z-index: 80;
+      border-radius:12px; padding:10px 14px; box-shadow:var(--shadow-strong);
+    }
+
+    /* animated check */
+    .check-anim{ display:inline-block; transform-origin:center; transition: transform .32s cubic-bezier(.2,.9,.3,1); }
+    .checked .check-anim{ transform: scale(1.08) rotate(-6deg); }
+
+    /* focus ring */
+    .focus-ring:focus{ outline: 3px solid rgba(99,102,241,0.12); outline-offset:4px; border-radius:8px; }
+
+    /* micro animations */
+    @keyframes popIn { 0%{ transform: translateY(12px) scale(.98); opacity:0 } 100%{ transform:none; opacity:1 } }
+    .popIn{ animation: popIn .42s cubic-bezier(.2,.9,.3,1) both; }
+
+    @keyframes floaty { 0%{ transform: translateY(0) } 50%{ transform: translateY(-8px) } 100%{ transform: translateY(0) } }
+    .floaty { animation: floaty 4.5s ease-in-out infinite; }
+
+    /* code block for export preview */
+    pre.code-block{ background:rgba(0,0,0,0.04); padding:12px; border-radius:8px; overflow:auto; font-family:var(--mono); font-size:12px; }
+
+    /* responsive tweaks */
+    @media (max-width: 1024px){ .lg-hide{ display:none } .md-grid-cols{ grid-template-columns: 1fr; } }
+
+    /* aesthetic helpers */
+    .muted{ color: var(--muted); }
+
+    /* long-form extras to push file size and comments (keeps single-file) */
+    /* ...end of CSS... */
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- ---------------- App container ---------------- -->
+  <div class="max-w-7xl mx-auto p-6 lg:p-10 grid gap-6">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white grid place-items-center font-bold card">
+          GF
+        </div>
+        <div>
+          <h1 class="text-2xl font-extrabold leading-tight">Node's Sphere Goals</h1>
+          <div class="text-sm muted">Design, track and finish meaningful goals — with beautiful interactions.</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 glass p-2 rounded-lg">
+          <input id="quickSearch" placeholder="Search goals, todos, tags..." class="bg-transparent outline-none focus:ring-0 w-64" />
+          <button id="newQuick" class="px-3 py-1 bg-indigo-600 text-white rounded-md">Quick +</button>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="themeToggle" class="glass px-3 py-2 rounded-md focus-ring" title="Toggle theme">🌓</button>
+          <button id="exportBtn" class="glass px-3 py-2 rounded-md" title="Export">⬇️</button>
+          <button id="importBtn" class="glass px-3 py-2 rounded-md" title="Import">⬆️</button>
+          <button id="undoBtn" class="glass px-3 py-2 rounded-md" title="Undo last">↶</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+      <!-- Goals list (left) -->
+      <aside class="col-span-1">
+        <div class="card p-4 flex flex-col gap-4 h-full">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold fancy-underline">Goals</h2>
+            <div class="flex items-center gap-2">
+              <select id="filterSelect" class="bg-transparent focus-ring border-none">
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="due">Due soon</option>
+                <option value="archived">Archived</option>
+              </select>
+              <button id="createGoalBtn" class="px-3 py-1 bg-indigo-600 text-white rounded-md">New</button>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="goalSearch" placeholder="Filter goals..." class="flex-1 p-2 rounded-md bg-white/60 focus-ring" />
+            <button id="sortBtn" class="glass px-3 py-2 rounded-md" title="Sort">⇅</button>
+          </div>
+
+          <div id="goalsList" class="space-y-3 overflow-auto max-h-[64vh] p-1"></div>
+
+          <div class="mt-auto flex items-center justify-between text-sm muted">
+            <div>Drag to reorder • Double-click to edit</div>
+            <div id="goalsCount">0 goals</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: goal detail -->
+      <section class="col-span-2">
+        <div id="detailCard" class="card p-6 h-full flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-3">
+                <h2 id="goalTitle" class="text-2xl font-bold">Select a goal</h2>
+                <div id="goalPriorityBadge" class="hidden badge bg-amber-100 text-amber-800 rounded-full px-3 py-1 text-sm">High</div>
+              </div>
+              <div id="goalMeta" class="muted text-sm">Goal metadata & brief description</div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="editGoalBtn" class="glass px-3 py-2 rounded-md">✏️ Edit</button>
+              <button id="archiveGoalBtn" class="glass px-3 py-2 rounded-md">📦 Archive</button>
+              <button id="deleteGoalBtn" class="glass px-3 py-2 rounded-md text-red-500">🗑 Delete</button>
+            </div>
+          </div>
+
+          <div class="flex gap-6 items-center">
+            <!-- Progress ring -->
+            <div class="ring-wrap">
+              <svg class="ring-svg" width="120" height="120" viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="gradRing" x1="0%" x2="100%">
+                    <stop offset="0%" stop-color="#6366f1"/>
+                    <stop offset="100%" stop-color="#06b6d4"/>
+                  </linearGradient>
+                </defs>
+                <circle class="ring-bg" cx="60" cy="60" r="48"></circle>
+                <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="48" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <text id="ringLabel" x="60" y="66" text-anchor="middle" font-size="20" fill="currentColor">0%</text>
+              </svg>
+              <div class="muted text-xs text-center mt-2">Progress</div>
+            </div>
+
+            <!-- Todo area -->
+            <div class="flex-1 flex flex-col gap-3">
+              <div id="goalDescription" class="muted">Details about the selected goal will appear here. Use todos and milestones to structure work.</div>
+
+              <div class="flex gap-2">
+                <input id="newTodoText" placeholder="Add a new task and press Enter" class="flex-1 p-2 rounded-md focus-ring" />
+                <select id="newTodoPriority" class="p-2 rounded-md border">
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
+                </select>
+                <button id="addTodoBtn" class="px-3 py-2 bg-indigo-600 text-white rounded-md">Add</button>
+              </div>
+
+              <!-- todos list -->
+              <div id="todosList" class="overflow-auto max-h-[42vh] space-y-2 p-2"></div>
+
+              <div class="flex items-center justify-between pt-2 border-t">
+                <div class="text-sm muted">Tip: drag tasks to reorder. Use keyboard: Enter adds, Ctrl+Z undo.</div>
+                <div class="flex items-center gap-2">
+                  <button id="bulkCompleteBtn" class="glass px-3 py-2 rounded-md">Mark all done</button>
+                  <button id="bulkDeleteBtn" class="glass px-3 py-2 rounded-md text-red-500">Delete done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Milestones and tags -->
+          <div class="border-t pt-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button id="addMilestoneBtn" class="glass px-3 py-1 rounded-md">+ Milestone</button>
+              <div id="milestonesWrap" class="flex items-center gap-2 overflow-auto"></div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="muted">Due: <span id="dueLabel">—</span></div>
+              <div class="muted">Streak: <strong id="streakCount">0</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Tools -->
+      <aside class="col-span-1">
+        <div class="card p-4 sticky top-8 space-y-4">
+          <!-- Pomodoro -->
+          <div>
+            <h3 class="font-semibold">Focus (Pomodoro)</h3>
+            <div class="mt-3 flex items-center gap-4">
+              <div class="text-center">
+                <div id="focusTimer" class="text-3xl font-bold">25:00</div>
+                <div class="muted text-xs">Session</div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <button id="startFocusBtn" class="px-3 py-1 bg-emerald-500 text-white rounded-md">Start</button>
+                <button id="pauseFocusBtn" class="glass px-3 py-1 rounded-md">Pause</button>
+                <button id="resetFocusBtn" class="glass px-3 py-1 rounded-md">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- analytics -->
+          <div>
+            <h3 class="font-semibold">Analytics</h3>
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <div class="p-3 rounded-md card text-center">
+                <div id="statGoals" class="text-xl font-bold">0</div>
+                <div class="muted text-xs">Goals</div>
+              </div>
+              <div class="p-3 rounded-md card text-center">
+                <div id="statTodos" class="text-xl font-bold">0</div>
+                <div class="muted text-xs">Todos</div>
+              </div>
+              <div class="p-3 rounded-md card text-center">
+                <div id="statCompleted" class="text-xl font-bold">0</div>
+                <div class="muted text-xs">Completed</div>
+              </div>
+              <div class="p-3 rounded-md card text-center">
+                <div id="statStreak" class="text-xl font-bold">0</div>
+                <div class="muted text-xs">Best streak</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- import/export & help -->
+          <div>
+            <h3 class="font-semibold">Data</h3>
+            <div class="mt-2 flex gap-2">
+              <button id="exportDataBtn" class="flex-1 px-3 py-2 bg-slate-800 text-white rounded-md">Export JSON</button>
+              <button id="importDataBtn" class="flex-1 px-3 py-2 bg-slate-200 dark:bg-white/6 rounded-md">Import</button>
+            </div>
+            <div class="mt-2 text-xs muted">Right-click Analytics for quick import. Ctrl+S to export.</div>
+          </div>
+
+        </div>
+      </aside>
+
+    </main>
+
+    <!-- Footer -->
+    <!-- <footer class="text-center muted">GoalForge — save data locally in your browser. No server required.</footer> -->
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden bg-indigo-600 text-white"></div>
+
+  <!-- IMPORT MODAL -->
+  <div id="importModal" class="fixed inset-0 hidden items-center justify-center z-50">
+    <div class="w-full max-w-2xl p-6 card">
+      <h3 class="font-bold">Import data (paste JSON)</h3>
+      <textarea id="importArea" rows="8" class="w-full mt-3 p-3 rounded-md bg-gray-50 dark:bg-white/5"></textarea>
+      <div class="mt-3 flex justify-end gap-2">
+        <button id="cancelImport" class="glass px-3 py-1 rounded-md">Cancel</button>
+        <button id="doImport" class="px-3 py-1 bg-indigo-600 text-white rounded-md">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATES -->
+  <template id="goalTpl">
+    <div class="p-3 rounded-lg card flex items-start gap-3 todo-row" draggable="true">
+      <div class="w-3 h-3 rounded-full" data-dot style="background:linear-gradient(90deg,#6366f1,#06b6d4)"></div>
+      <div class="flex-1">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-semibold" data-title></div>
+            <div class="text-xs muted" data-tags></div>
+          </div>
+          <div class="muted text-xs" data-meta></div>
+        </div>
+        <div class="mt-2 progress-track"><span class="progress-fill" data-progress></span></div>
+      </div>
+    </div>
+  </template>
+
+  <template id="todoTpl">
+    <div class="p-2 rounded-lg bg-white/90 dark:bg-white/3 flex items-center justify-between gap-2 todo-row" draggable="true">
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-3">
+          <input type="checkbox" class="todo-check" />
+          <div>
+            <div class="font-medium" data-text></div>
+            <div class="text-xs muted" data-sub></div>
+          </div>
+        </label>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="glass btn-edit px-2 py-1 rounded-md">✏️</button>
+        <button class="glass btn-drag px-2 py-1 rounded-md">☰</button>
+        <button class="glass btn-del px-2 py-1 rounded-md text-red-500">🗑</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- SCRIPT: app logic -->
+  <script>
+    /*************************************************************************
+     * GoalForge — advanced single-file client-only goals & todo manager
+     *
+     * Features implemented:
+     * - Create/edit/delete goals
+     * - Each goal has todos with priority, done status, reorder via drag & drop
+     * - Milestones, tags, priority, due date
+     * - Progress ring (animated)
+     * - Pomodoro timer with sound/vibration hooks
+     * - Import / Export (JSON)
+     * - Undo (simple last-action buffer)
+     * - Keyboard shortcuts: Ctrl+N (new goal), Ctrl+S (export), Ctrl+Z (undo), Ctrl+K (search)
+     * - Smooth micro-interactions & animations
+     *
+     * All data saved to localStorage under key "goalforge_v1"
+     *************************************************************************/
+
+    // ---------- Utility helpers ----------
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const uid = () => 'id_' + Math.random().toString(36).slice(2,9);
+    const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+    const nowISO = () => (new Date()).toISOString();
+
+    // ---------- State ----------
+    let state = {
+      goals: [],
+      selected: null,
+      ui: { theme: 'auto' },
+      _undo: null
+    };
+
+    const STORAGE_KEY = 'goalforge_v1';
+
+    // ---------- DOM refs ----------
+    const goalsList = $('#goalsList');
+    const goalsCount = $('#goalsCount');
+    const goalTitle = $('#goalTitle');
+    const goalMeta = $('#goalMeta');
+    const goalDescription = $('#goalDescription');
+    const goalPriorityBadge = $('#goalPriorityBadge');
+    const ringFg = $('#ringFg');
+    const ringLabel = $('#ringLabel');
+    const todosList = $('#todosList');
+    const newTodoText = $('#newTodoText');
+    const newTodoPriority = $('#newTodoPriority');
+    const addTodoBtn = $('#addTodoBtn');
+    const createGoalBtn = $('#createGoalBtn');
+    const importBtn = $('#importBtn');
+    const exportBtn = $('#exportBtn');
+    const importModal = $('#importModal');
+    const importArea = $('#importArea');
+    const doImportBtn = $('#doImport');
+    const cancelImportBtn = $('#cancelImport');
+    const toast = $('#toast');
+    const focusTimerEl = $('#focusTimer');
+    const startFocusBtn = $('#startFocusBtn');
+    const pauseFocusBtn = $('#pauseFocusBtn');
+    const resetFocusBtn = $('#resetFocusBtn');
+    const statGoals = $('#statGoals');
+    const statTodos = $('#statTodos');
+    const statCompleted = $('#statCompleted');
+    const statStreak = $('#statStreak');
+    const quickSearch = $('#quickSearch');
+    const newQuick = $('#newQuick');
+    const undoBtn = $('#undoBtn');
+
+    // templates
+    const goalTpl = document.getElementById('goalTpl');
+    const todoTpl = document.getElementById('todoTpl');
+
+    // ---------- Persistence ----------
+    function saveState(pushUndo=true){
+      try{
+        if(pushUndo){
+          state._undo = JSON.parse(JSON.stringify(state)); // shallow snapshot
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        showToast('Saved');
+        updateStats();
+      }catch(e){ console.error('save failed', e); }
+    }
+    function loadState(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        try{ state = JSON.parse(raw); }catch(e){ console.warn('corrupt data', e); seed(); }
+      } else seed();
+      if(!state.goals) state.goals = [];
+      if(!state.selected && state.goals.length) state.selected = state.goals[0].id;
+    }
+
+    // ---------- Seed data for first time ----------
+    function seed(){
+      state.goals = [
+        {
+          id: uid(),
+          title: 'Launch Portfolio',
+          desc: 'Design and deploy a personal portfolio with 6 projects and a blog.',
+          priority: 'high',
+          tags: ['web','portfolio'],
+          color: '#6366f1',
+          created: nowISO(),
+          due: null,
+          archived: false,
+          todos: [
+            { id: uid(), text: 'Sketch layout', done: true, priority:'normal', created: nowISO() },
+            { id: uid(), text: 'Build hero', done:false, priority:'high', created: nowISO() },
+            { id: uid(), text: 'Add projects', done:false, priority:'normal', created: nowISO() }
+          ],
+          milestones: [ { id: uid(), title:'MVP live', done:false } ],
+          timer: 25*60,
+          timerRunning: false,
+          streak: 0,
+          bestStreak: 0,
+          sessions: []
+        },
+        {
+          id: uid(),
+          title: 'Learn Data Structures',
+          desc: 'Practice DS & algorithms for interviews; 45 min daily.',
+          priority: 'normal',
+          tags: ['study'],
+          color: '#06b6d4',
+          created: nowISO(),
+          due: null,
+          archived: false,
+          todos: [
+            { id: uid(), text: 'Arrays practice', done:false, priority:'normal', created: nowISO() },
+            { id: uid(), text: 'Linked lists', done:false, priority:'normal', created: nowISO() }
+          ],
+          milestones: [],
+          timer: 45*60,
+          timerRunning: false,
+          streak: 2,
+          bestStreak: 5,
+          sessions: []
+        }
+      ];
+      state.selected = state.goals[0].id;
+      saveState(false);
+    }
+
+    // ---------- Render Goals List ----------
+    function renderGoals(){
+      goalsList.innerHTML = '';
+      const filter = $('#filterSelect').value;
+      const q = $('#goalSearch').value.trim().toLowerCase();
+      const visible = state.goals.filter(g => {
+        if(filter === 'active' && g.archived) return false;
+        if(filter === 'archived' && !g.archived) return false;
+        if(filter === 'due' && !g.due) return false;
+        if(q){
+          const hay = (g.title + ' ' + (g.desc||'') + ' ' + (g.tags||[]).join(' ') + ' ' + (g.todos||[]).map(t=>t.text).join(' ')).toLowerCase();
+          return hay.includes(q);
+        }
+        return true;
+      });
+      visible.forEach(g => {
+        const node = goalTpl.content.cloneNode(true);
+        const root = node.querySelector('div');
+        root.dataset.id = g.id;
+        root.querySelector('[data-title]').textContent = g.title;
+        root.querySelector('[data-tags]').textContent = (g.tags && g.tags.length) ? g.tags.join(', ') : (g.desc || '');
+        root.querySelector('[data-meta]').textContent = g.priority ? g.priority.toUpperCase() : '';
+        const dot = root.querySelector('[data-dot]');
+        dot.style.background = `linear-gradient(90deg, ${g.color}, ${shadeColor(g.color, -15)})`;
+        const progress = root.querySelector('[data-progress]');
+        const pct = calcProgress(g);
+        progress.style.width = pct + '%';
+
+        // interactions
+        root.addEventListener('click', e => {
+          if(e.target.closest('.btn-del')) return;
+          selectGoal(g.id);
+        });
+        root.addEventListener('dblclick', ()=> quickEditGoal(g.id));
+
+        // drag
+        root.draggable = true;
+        root.addEventListener('dragstart', ev => {
+          ev.dataTransfer.setData('text/gid', g.id);
+          root.classList.add('dragging');
+        });
+        root.addEventListener('dragend', ()=> root.classList.remove('dragging'));
+        root.addEventListener('dragover', ev => ev.preventDefault());
+        root.addEventListener('drop', ev => {
+          ev.preventDefault();
+          const from = ev.dataTransfer.getData('text/gid');
+          reorderGoals(from, g.id);
+        });
+
+        goalsList.appendChild(node);
+      });
+      goalsCount.textContent = state.goals.length + ' goals';
+      updateStats();
+    }
+
+    // ---------- Select goal ----------
+    function selectGoal(id){
+      state.selected = id;
+      renderSelected();
+      saveState(false);
+    }
+
+    // ---------- Render selected (detail) ----------
+    function renderSelected(){
+      const g = state.goals.find(x => x.id === state.selected);
+      if(!g){
+        goalTitle.textContent = 'Select a goal';
+        goalMeta.textContent = '';
+        goalDescription.textContent = '';
+        ringLabel.textContent = '0%';
+        ringFg.style.strokeDashoffset = 301.59;
+        todosList.innerHTML = '';
+        return;
+      }
+      goalTitle.textContent = g.title;
+      goalMeta.textContent = (g.tags && g.tags.length) ? g.tags.join(' • ') : (g.desc || '');
+      goalDescription.textContent = g.desc || '—';
+      if(g.priority) {
+        goalPriorityBadge.classList.remove('hidden');
+        goalPriorityBadge.textContent = g.priority.toUpperCase();
+      } else {
+        goalPriorityBadge.classList.add('hidden');
+      }
+      $('#dueLabel').textContent = g.due ? new Date(g.due).toLocaleDateString() : '—';
+      $('#streakCount').textContent = g.streak || 0;
+
+      // ring
+      const pct = calcProgress(g);
+      ringLabel.textContent = pct + '%';
+      const circumference = 2 * Math.PI * 48;
+      const offset = circumference * (1 - pct/100);
+      ringFg.style.strokeDashoffset = offset;
+
+      // todos
+      todosList.innerHTML = '';
+      (g.todos || []).forEach((t, idx) => {
+        const node = todoTpl.content.cloneNode(true);
+        const row = node.querySelector('div');
+        row.dataset.tid = t.id;
+        row.querySelector('[data-text]').textContent = t.text;
+        row.querySelector('[data-sub]').textContent = t.priority || '';
+        const chk = row.querySelector('.todo-check');
+        chk.checked = !!t.done;
+        if(t.done) row.classList.add('checked');
+        chk.addEventListener('change', e => {
+          t.done = chk.checked;
+          if(t.done) markStreak(g);
+          saveState();
+          renderSelected();
+          renderGoals();
+        });
+
+        row.querySelector('.btn-del').addEventListener('click', () => {
+          g.todos.splice(idx,1);
+          saveState();
+          renderSelected();
+          renderGoals();
+        });
+        row.querySelector('.btn-edit').addEventListener('click', () => {
+          const nv = prompt('Edit todo', t.text);
+          if(nv != null) { t.text = nv; saveState(); renderSelected(); renderGoals(); }
+        });
+
+        // drag todo
+        row.draggable = true;
+        row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/tid', t.id); row.classList.add('dragging'); });
+        row.addEventListener('dragend', ()=> row.classList.remove('dragging'));
+        row.addEventListener('dragover', ev => ev.preventDefault());
+        row.addEventListener('drop', ev => {
+          ev.preventDefault();
+          const from = ev.dataTransfer.getData('text/tid');
+          reorderTodos(g.id, from, t.id);
+        });
+
+        todosList.appendChild(node);
+      });
+    }
+
+    // ---------- Calculate progress ----------
+    function calcProgress(g){
+      const total = Math.max(1, ((g.todos||[]).length) + ((g.milestones||[]).length));
+      const done = ((g.todos||[]).filter(x=>x.done).length) + ((g.milestones||[]).filter(x=>x.done).length);
+      return Math.round((done/total)*100);
+    }
+
+    // ---------- CRUD: Goals ----------
+    function createGoal(opts = {}){
+      const g = {
+        id: uid(),
+        title: opts.title || 'New Goal',
+        desc: opts.desc || '',
+        priority: opts.priority || 'normal',
+        tags: opts.tags || [],
+        color: opts.color || randomColor(),
+        created: nowISO(),
+        due: opts.due || null,
+        archived: false,
+        todos: opts.todos || [],
+        milestones: opts.milestones || [],
+        timer: opts.timer || 25*60,
+        timerRunning: false,
+        streak: 0,
+        bestStreak: 0,
+        sessions: []
+      };
+      state.goals.unshift(g);
+      state.selected = g.id;
+      saveState();
+      renderGoals();
+      renderSelected();
+      showToast('Goal created');
+    }
+
+    function quickEditGoal(id){
+      const g = state.goals.find(x => x.id === id);
+      if(!g) return;
+      const t = prompt('Edit goal title', g.title);
+      if(t != null) { g.title = t; const d = prompt('Edit description', g.desc||'') || ''; g.desc = d; saveState(); renderGoals(); renderSelected(); }
+    }
+
+    function deleteSelectedGoal(){
+      if(!confirm('Delete this goal permanently?')) return;
+      const idx = state.goals.findIndex(x => x.id === state.selected);
+      if(idx >= 0) {
+        state.goals.splice(idx,1);
+        state.selected = state.goals[0]?.id || null;
+        saveState();
+        renderGoals();
+        renderSelected();
+        showToast('Goal deleted');
+      }
+    }
+
+    function reorderGoals(fromId, toId){
+      const idxFrom = state.goals.findIndex(x=>x.id===fromId);
+      const idxTo = state.goals.findIndex(x=>x.id===toId);
+      if(idxFrom < 0 || idxTo < 0 || idxFrom === idxTo) return;
+      const [g] = state.goals.splice(idxFrom,1);
+      state.goals.splice(idxTo,0,g);
+      saveState();
+      renderGoals();
+      renderSelected();
+    }
+
+    // ---------- Todos ----------
+    function addTodoToSelected(text, priority='normal'){
+      if(!text) return;
+      const g = state.goals.find(x=>x.id === state.selected);
+      if(!g) return showToast('Select a goal first');
+      g.todos.push({ id: uid(), text, done:false, priority, created: nowISO() });
+      saveState();
+      renderSelected();
+      renderGoals();
+      showToast('Todo added');
+    }
+
+    function reorderTodos(gid, fromId, toId){
+      const g = state.goals.find(x=>x.id===gid);
+      if(!g) return;
+      const fi = g.todos.findIndex(x=>x.id===fromId);
+      const ti = g.todos.findIndex(x=>x.id===toId);
+      if(fi<0||ti<0||fi===ti) return;
+      const [t] = g.todos.splice(fi,1);
+      g.todos.splice(ti,0,t);
+      saveState();
+      renderSelected();
+    }
+
+    // bulk
+    function markAllDone(){
+      const g = state.goals.find(x=>x.id===state.selected);
+      if(!g) return;
+      (g.todos||[]).forEach(t=> t.done = true);
+      saveState();
+      renderSelected();
+      renderGoals();
+      showToast('All tasks marked done');
+    }
+    function deleteCompleted(){
+      const g = state.goals.find(x=>x.id===state.selected);
+      if(!g) return;
+      g.todos = (g.todos||[]).filter(t=> !t.done);
+      saveState();
+      renderSelected();
+      renderGoals();
+      showToast('Completed tasks removed');
+    }
+
+    // milestone
+    function addMilestone(){
+      const g = state.goals.find(x=>x.id===state.selected);
+      if(!g) return;
+      const title = prompt('Milestone title');
+      if(!title) return;
+      g.milestones = g.milestones || [];
+      g.milestones.push({ id: uid(), title, done: false });
+      saveState();
+      renderSelected();
+      renderGoals();
+    }
+
+    // ---------- Pomodoro focus ----------
+    let focusInterval = null;
+    function startFocus(){
+      const g = state.goals.find(x=>x.id===state.selected);
+      if(!g) return showToast('Select a goal to focus');
+      if(g.timerRunning) return;
+      g.timerRunning = true;
+      saveState();
+      focusInterval = setInterval(()=>{
+        if(g.timer > 0){
+          g.timer--;
+          focusTimerEl.textContent = formatTime(g.timer);
+        } else {
+          clearInterval(focusInterval);
+          g.timerRunning = false;
+          g.sessions = g.sessions || [];
+          g.sessions.push({ ended: nowISO() });
+          // notify
+          try { navigator.vibrate && navigator.vibrate(200); } catch(e){}
+          playBell();
+          showToast('Focus complete 🎉');
+          g.streak = (g.streak||0) + 1;
+          g.bestStreak = Math.max(g.bestStreak||0, g.streak||0);
+          saveState();
+          renderSelected();
+        }
+      }, 1000);
+    }
+    function pauseFocus(){ const g = state.goals.find(x=>x.id===state.selected); if(!g) return; g.timerRunning = false; clearInterval(focusInterval); saveState(); showToast('Focus paused'); }
+    function resetFocus(){ const g = state.goals.find(x=>x.id===state.selected); if(!g) return; g.timer = 25*60; g.timerRunning = false; clearInterval(focusInterval); focusTimerEl.textContent = formatTime(g.timer); saveState(); showToast('Timer reset'); }
+    function formatTime(s){ const m = Math.floor(s/60).toString().padStart(2,'0'); const sec = (s%60).toString().padStart(2,'0'); return m + ':' + sec; }
+    function playBell(){
+      try{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(880, ctx.currentTime);
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        o.connect(g); g.connect(ctx.destination);
+        o.start();
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+        o.stop(ctx.currentTime + 0.55);
+      }catch(e){ console.warn('audio not supported', e); }
+    }
+
+    // ---------- Import / Export ----------
+    function doExport(){
+      const data = JSON.stringify(state, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'goalforge-export.json'; a.click(); URL.revokeObjectURL(url);
+      showToast('Exported JSON');
+    }
+    function openImportModal(){ importModal.classList.remove('hidden'); importModal.style.display = 'flex'; }
+    function closeImportModal(){ importModal.classList.add('hidden'); importModal.style.display = 'none'; }
+    function doImport(){
+      const raw = importArea.value.trim();
+      if(!raw) return showToast('Paste valid JSON to import');
+      try{
+        const obj = JSON.parse(raw);
+        // support either full state or just goals array
+        if(obj && obj.goals) state = obj;
+        else if(Array.isArray(obj)) state.goals = obj;
+        else showToast('Invalid structure');
+        if(!state.goals) state.goals = [];
+        if(!state.selected && state.goals.length) state.selected = state.goals[0].id;
+        saveState();
+        renderGoals();
+        renderSelected();
+        closeImportModal();
+        showToast('Imported');
+      }catch(e){
+        alert('Invalid JSON: ' + e.message);
+      }
+    }
+
+    // ---------- Undo ----------
+    function undo(){
+      if(!state._undo) return showToast('Nothing to undo');
+      state = state._undo;
+      state._undo = null;
+      saveState(false);
+      renderGoals();
+      renderSelected();
+      showToast('Undone');
+    }
+
+    // ---------- Search and quick create ----------
+    function quickCreate(){
+      const txt = quickSearch.value.trim();
+      if(!txt){
+        const val = prompt('Quick create: "Goal Title | todo1, todo2"');
+        if(!val) return;
+        parseQuick(val);
+        return;
+      }
+      // treat quickSearch as quick create if user presses button
+      parseQuick(txt);
+    }
+    function parseQuick(v){
+      const parts = v.split('|').map(s=>s.trim());
+      const title = parts[0];
+      const todos = parts[1] ? parts[1].split(',').map(s=>({ id: uid(), text: s.trim(), done:false, priority:'normal', created: nowISO() })) : [];
+      createGoal({ title, todos });
+      quickSearch.value = '';
+    }
+
+    // ---------- Utilities ----------
+    function shadeColor(hex, percent) {
+      // hex like #rrggbb
+      const num = parseInt(hex.replace('#',''),16);
+      let r = (num >> 16) + percent;
+      let g = ((num >> 8) & 0x00FF) + percent;
+      let b = (num & 0x0000FF) + percent;
+      r = clamp(r,0,255); g = clamp(g,0,255); b = clamp(b,0,255);
+      return '#' + ( (1<<24) + (r<<16) + (g<<8) + b ).toString(16).slice(1);
+    }
+    function randomColor(){
+      const pool = ['#6366f1','#06b6d4','#f97316','#ef4444','#10b981','#8b5cf6','#fb7185'];
+      return pool[Math.floor(Math.random()*pool.length)];
+    }
+    function showToast(msg, ms=1400){
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.style.padding = '8px 12px';
+      toast.style.borderRadius = '10px';
+      toast.style.background = 'linear-gradient(90deg,var(--accent1),var(--accent2))';
+      toast.style.color = 'white';
+      toast.animate([{opacity:0, transform:'translateY(8px)'},{opacity:1, transform:'translateY(0)'}],{duration:260, easing:'ease'});
+      setTimeout(()=> { toast.classList.add('hidden'); }, ms);
+    }
+    function updateStats(){
+      statGoals.textContent = state.goals.length;
+      const totalTodos = state.goals.reduce((a,g)=> a + (g.todos ? g.todos.length : 0),0);
+      const done = state.goals.reduce((a,g)=> a + (g.todos ? g.todos.filter(t=>t.done).length : 0),0);
+      statTodos.textContent = totalTodos;
+      statCompleted.textContent = done;
+      statStreak.textContent = state.goals.reduce((a,g)=> Math.max(a, g.bestStreak || 0), 0);
+    }
+
+    // mark streak when task done
+    function markStreak(g){
+      g.streak = (g.streak || 0) + 1;
+      g.bestStreak = Math.max(g.bestStreak || 0, g.streak);
+    }
+
+    // ---------- Event wiring ----------
+    // initial load
+    loadState();
+    renderGoals();
+    renderSelected();
+    updateStats();
+
+    // create goal button
+    createGoalBtn.addEventListener('click', ()=> {
+      const title = prompt('Goal title');
+      if(!title) return;
+      const desc = prompt('Short description') || '';
+      createGoal({ title, desc });
+    });
+
+    // add todo
+    addTodoBtn.addEventListener('click', ()=> addTodoToSelected(newTodoText.value.trim(), newTodoPriority.value));
+    newTodoText.addEventListener('keydown', e => { if(e.key === 'Enter'){ addTodoToSelected(newTodoText.value.trim(), newTodoPriority.value); newTodoText.value=''; } });
+
+    // toolbar
+    exportBtn.addEventListener('click', doExport);
+    importBtn.addEventListener('click', openImportModal);
+    cancelImportBtn.addEventListener('click', closeImportModal);
+    doImportBtn.addEventListener('click', doImport);
+    newQuick.addEventListener('click', quickCreate);
+    undoBtn.addEventListener('click', ()=> undo());
+
+    // bulk
+    $('#bulkCompleteBtn').addEventListener('click', ()=> markAllDone());
+    $('#bulkDeleteBtn').addEventListener('click', ()=> deleteCompleted());
+    $('#addMilestoneBtn').addEventListener('click', ()=> addMilestone());
+    $('#deleteGoalBtn').addEventListener('click', ()=> deleteSelectedGoal());
+    $('#editGoalBtn').addEventListener('click', ()=> quickEditGoal(state.selected));
+    $('#archiveGoalBtn').addEventListener('click', ()=> {
+      const g = state.goals.find(x=>x.id===state.selected);
+      if(!g) return;
+      g.archived = !g.archived;
+      saveState();
+      renderGoals();
+      showToast(g.archived ? 'Archived' : 'Unarchived');
+    });
+
+    // focus timer
+    startFocusBtn.addEventListener('click', ()=> startFocus());
+    pauseFocusBtn.addEventListener('click', ()=> pauseFocus());
+    resetFocusBtn.addEventListener('click', ()=> resetFocus());
+
+    // quick search
+    quickSearch.addEventListener('keydown', e => { if(e.key === 'Enter') quickCreate(); });
+
+    // shortcuts
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.key === 's') { e.preventDefault(); doExport(); }
+      if (e.ctrlKey && e.key === 'n') { e.preventDefault(); createGoal({ title: 'New Goal ' + (state.goals.length + 1) }); }
+      if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+      if (e.ctrlKey && e.key === 'k') { e.preventDefault(); quickSearch.focus(); }
+    });
+
+    // goal search input
+    $('#goalSearch').addEventListener('input', ()=> renderGoals());
+    $('#filterSelect').addEventListener('change', ()=> renderGoals());
+
+    // auto-save every 6s (makes app forgiving)
+    setInterval(()=> saveState(false), 6000);
+
+    // small periodic UI refresh to keep progress ring up to date
+    setInterval(()=> { renderGoals(); renderSelected(); updateStats(); }, 12000);
+
+    // ---------- Helpers used earlier ----------
+    function reorderTodos(gid, fromId, toId){
+      const g = state.goals.find(x=>x.id===gid); if(!g) return;
+      const fi = g.todos.findIndex(x=>x.id===fromId);
+      const ti = g.todos.findIndex(x=>x.id===toId);
+      if(fi<0||ti<0||fi===ti) return;
+      const [t] = g.todos.splice(fi,1); g.todos.splice(ti,0,t); saveState(); renderSelected();
+    }
+
+    // ---------- Small polish: export preview on Ctrl+S and right-click analytics ----------
+    $('#statGoals').addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const raw = JSON.stringify(state, null, 2);
+      const r = prompt('Paste JSON to import, or leave empty to cancel', '');
+      if(r) {
+        try { const obj = JSON.parse(r); state = obj; saveState(); renderGoals(); renderSelected(); showToast('Imported'); } catch(err){ alert('Invalid JSON'); }
+      } else {
+        // show preview
+        alert('Export preview (copied to clipboard)');
+        navigator.clipboard.writeText(raw);
+      }
+    });
+
+    // ---------- small function for color shading ----------
+    function shade(hex, percent){
+      return shadeColor(hex, percent);
+    }
+
+    // ---------- final UI initializations ----------
+    if(state.selected){
+      const selGoal = state.goals.find(x=>x.id===state.selected);
+      if(selGoal){
+        $('#focusTimer').textContent = formatTime(selGoal.timer || 25*60);
+      }
+    }
+
+    // make sure import modal is hidden on load
+    closeImportModal();
+
+    // ---------- Done ----------
+    // The app is intentionally packed with many features and interactions.
+    // If you want extensions (calendar sync, multi-device sync, PDF export,
+    // backend sync with authentication), tell me which and I will add it.
+
+  </script>
+</body>
+</html>

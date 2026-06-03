@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Document Vault — Light Theme (Local IndexedDB)</title>
+<meta name="description" content="Accessible Document Vault with Documents / Images / Media / Others. Row-by-row file listing, upload, preview, download. Local storage via IndexedDB." />
+<!--
+  Document Vault - Light theme - Single HTML file
+
+  Key features in this build:
+    - Light theme (user requested)
+    - Sections: Documents, Images, Media, Others
+    - Click a section to choose files for that section
+    - Files stored to IndexedDB (blobs) + localStorage (metadata)
+    - Row-by-row file list (one file per row) — no overlapping/mixing
+    - Unified search across all sections (images, videos, docs, zip, etc.)
+    - Upload, preview (image/audio/video/pdf), download, delete
+    - Removed Settings button (as requested)
+    - Accessibility: larger base font, adjustable text size, high-contrast toggle,
+      ARIA labels, keyboard shortcuts
+    - UI Laws & typography implemented and documented:
+      - Fitts' Law: large left nav & upload buttons, predictable placement
+      - Hick's Law: primary actions emphasized; fewer decisions up front
+      - Gestalt: grouping/proximity, consistency of cards
+      - Jakob's Law: familiar file manager layout for quick adoption
+
+  Storage notes:
+    - IndexedDB DB name: 'docvault-db', object store 'files'
+    - localStorage key: 'docvault:meta'
+    - Metadata items: { id, name, size, type, section, created }
+
+  This file is intentionally long (complete, self-contained).
+-->
+<style>
+  /* =================================================
+     DESIGN TOKENS - Light theme
+     ================================================= */
+  :root{
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --muted: #60708a;
+    --accent: #1f6feb;
+    --accent-2: #7b61ff;
+    --danger: #e11d48;
+    --success: #10b981;
+    --radius: 12px;
+    --shadow-1: 0 8px 26px rgba(12,15,30,0.06);
+    --shadow-2: 0 20px 50px rgba(12,15,30,0.08);
+    --max-width: 1200px;
+    --font-base: 18px; /* good for older users */
+    --line-height: 1.6;
+    --space-xs: 6px;
+    --space-sm: 12px;
+    --space-md: 20px;
+    --space-lg: 32px;
+  }
+
+  /* high-contrast variant toggled with .high-contrast on root */
+  :root.high-contrast{
+    --bg: #000000;
+    --surface: #0b0b0b;
+    --muted: #d1d5db;
+    --accent: #ffd400;
+    --accent-2: #00e5a8;
+    --shadow-1: none;
+    --shadow-2: none;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Roboto+Slab:wght@400;600&display=swap');
+
+  html{
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    font-size: var(--font-base);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    background: linear-gradient(180deg,var(--bg) 0%, #ffffff 1200px);
+    color: #0b1220;
+  }
+  body{
+    margin:0;
+    padding:24px;
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+    box-sizing:border-box;
+  }
+
+  /* =================================================
+     LAYOUT GRID
+     ================================================= */
+  .container{
+    width:100%;
+    max-width: var(--max-width);
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap:24px;
+  }
+
+  /* =================================================
+     SIDEBAR
+     ================================================= */
+  .sidebar{
+    background:var(--surface);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:var(--shadow-1);
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    position:sticky;
+    top:24px;
+    height:calc(100vh - 48px);
+  }
+
+  .brand{
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .logo{
+    width:56px; height:56px; border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:white; display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:1.15rem; box-shadow:var(--shadow-2);
+  }
+  .brand h1{ margin:0; font-size:1.03rem; line-height:1; font-weight:800; }
+  .brand p{ margin:0; color:var(--muted); font-size:0.95rem; }
+
+  .nav{ margin-top:12px; display:flex; flex-direction:column; gap:8px; }
+  .nav button{
+    text-align:left; background:transparent; border:0; padding:12px; border-radius:10px;
+    cursor:pointer; font-weight:700; display:flex; align-items:center; gap:12px;
+    font-size:0.95rem;
+  }
+  .nav button:hover, .nav button:focus{
+    outline:none;
+    background:linear-gradient(90deg, rgba(31,111,235,0.06), rgba(123,97,255,0.02));
+    box-shadow:var(--shadow-1);
+    transform:translateY(-2px);
+  }
+  .nav .badge{
+    margin-left:auto; background:rgba(8,12,30,0.04); padding:4px 8px; border-radius:999px;
+    font-weight:800; font-size:0.85rem;
+  }
+
+  /* Quick actions area */
+  .quick-actions{ margin-top:auto; display:flex; gap:8px; flex-direction:column; }
+  .quick-actions .row{ display:flex; gap:8px; }
+
+  .btn{
+    padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:800;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:white; box-shadow:var(--shadow-2);
+  }
+  .btn.secondary{
+    background:transparent; color:#0b1220; border:1px solid rgba(8,12,30,0.06); box-shadow:none; font-weight:700;
+  }
+  .btn.ghost{ background:transparent; border:1px dashed rgba(8,12,30,0.04); color:var(--muted); }
+
+  /* =================================================
+     MAIN AREA
+     ================================================= */
+  .main{
+    display:flex; flex-direction:column; gap:16px;
+  }
+
+  .toolbar{
+    background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.6));
+    padding:12px; border-radius:12px; box-shadow:var(--shadow-1);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .search{
+    display:flex; align-items:center; gap:8px; background:#f1f5ff; padding:8px 10px; border-radius:10px; min-width:280px;
+  }
+  .search input{ border:0; background:transparent; outline:none; font-size:1rem; width:320px; }
+  .search button{ border:0; background:transparent; cursor:pointer; font-weight:700; }
+
+  /* =================================================
+     SECTIONS CARDS
+     ================================================= */
+  .sections{
+    display:grid; grid-template-columns: repeat(4, 1fr); gap:16px;
+  }
+  .section-card{
+    background:var(--surface); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:12px;
+    box-shadow:var(--shadow-1); cursor:pointer; transition:transform .14s ease, box-shadow .14s ease;
+    min-height:140px;
+  }
+  .section-card:hover{ transform:translateY(-6px); box-shadow:var(--shadow-2); }
+  .section-card:focus{ outline:none; box-shadow:0 0 0 4px rgba(31,111,235,0.08); }
+
+  .section-card .icon{
+    width:56px; height:56px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:white; font-weight:900; font-size:1.15rem;
+    background:linear-gradient(135deg, rgba(31,111,235,0.9), rgba(123,97,255,0.85));
+  }
+  .section-card h3{ margin:0; font-size:1.02rem; }
+  .section-card p{ margin:0; color:var(--muted); }
+
+  .section-meta{ display:flex; justify-content:space-between; width:100%; align-items:center; }
+
+  /* =================================================
+     ACTIVE SECTION AREA (uploader + file list)
+     ================================================= */
+  .active{
+    background:var(--surface); border-radius:12px; padding:14px; box-shadow:var(--shadow-1);
+  }
+  .active h2{ margin:0; font-size:1.15rem; font-weight:800; }
+  .active .muted{ color:var(--muted); }
+
+  .uploader{
+    margin-top:12px; border:2px dashed rgba(8,12,30,0.06); border-radius:10px; padding:12px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .uploader .left{ display:flex; gap:12px; align-items:center; }
+  .uploader .right{ display:flex; gap:8px; align-items:center; }
+
+  /* File list style - row by row (single column) */
+  .file-list{
+    margin-top:14px;
+    display:flex;
+    flex-direction:column; /* row by row */
+    gap:12px;
+  }
+  .file-card{
+    background:linear-gradient(180deg, rgba(255,255,255,0.96), rgba(250,250,255,0.92));
+    border-radius:10px; padding:12px; display:flex; gap:12px; align-items:center;
+    box-shadow:0 6px 18px rgba(12,15,30,0.04); width:100%;
+  }
+  .file-thumb{
+    width:92px; height:72px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    background:rgba(31,111,235,0.06); font-weight:800; flex-shrink:0;
+  }
+  .file-meta{ flex:1; min-width:0; }
+  .file-actions{ display:flex; gap:8px; align-items:center; }
+
+  /* For images / large previews inside the row, keep them to a max width and ensure row layout */
+  .file-thumb img{ max-width:90px; max-height:72px; border-radius:6px; object-fit:cover; }
+
+  /* buttons inside file-actions */
+  .file-actions .btn{ padding:8px 10px; font-size:0.92rem; border-radius:8px; }
+
+  /* preview modal */
+  .preview-modal{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,0.5); z-index:200;
+  }
+  .preview-inner{
+    width:min(920px,96%); max-height:90vh; overflow:auto; background:var(--surface); border-radius:12px; padding:18px; box-shadow:var(--shadow-2);
+  }
+
+  /* accessibility focus ring */
+  .focus-ring:focus{ outline:none; box-shadow:0 0 0 3px rgba(31,111,235,0.12); transform:translateY(-2px); }
+
+  /* small helpers */
+  .muted{ color:var(--muted); }
+  .row{ display:flex; gap:8px; align-items:center; }
+  .spacer{ flex:1; }
+
+  /* responsive */
+  @media (max-width:980px){
+    .container{ grid-template-columns: 1fr; }
+    .sections{ grid-template-columns: repeat(2, 1fr); }
+    .sidebar{ position:static; height:auto; }
+  }
+
+  /* text scaling classes */
+  .big-text{ font-size: calc(var(--font-base) * 1.18); }
+  .bigger-text{ font-size: calc(var(--font-base) * 1.34); }
+
+  /* hidden file input accessible */
+  input[type="file"].hidden-file{ position:absolute; left:-9999px; }
+
+  /* small animation helper */
+  .fade{ animation: fadeIn .28s ease both; }
+  @keyframes fadeIn{ from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+</style>
+</head>
+<body>
+  <div class="container" id="app" role="application" aria-label="Document Vault Light">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" aria-label="Main sidebar">
+      <div class="brand" tabindex="0">
+        <div class="logo" aria-hidden="true">DV</div>
+        <div>
+          <h1>Node's Sphere Vault</h1>
+          <p class="muted">Local storage — light theme</p>
+        </div>
+      </div>
+
+      <nav class="nav" role="navigation" aria-label="Navigation">
+        <button id="nav-sections" class="focus-ring" aria-pressed="true">📂 Sections</button>
+        <button id="nav-all" class="focus-ring" aria-pressed="false">📑 All Files <span id="count-all" class="badge">0</span></button>
+        <!-- Settings removed as requested -->
+      </nav>
+
+      <div class="quick-actions">
+        <div style="font-size:0.95rem;color:var(--muted);">Quick actions</div>
+        <div class="row">
+          <button id="increaseText" class="btn secondary" title="Increase text size">A+</button>
+          <button id="decreaseText" class="btn secondary" title="Decrease text size">A-</button>
+          <button id="toggleContrast" class="btn secondary" title="Toggle high contrast">Contrast</button>
+        </div>
+        <div class="muted" style="font-size:0.9rem;margin-top:8px;">Tip: press <span style="font-family:ui-monospace,monospace;padding:3px 6px;border-radius:6px;background:#f1f5ff;">Esc</span> to close previews.</div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main" role="main" aria-live="polite">
+      <div class="toolbar" role="region" aria-label="Toolbar">
+        <div class="row">
+          <strong style="font-weight:800;">Vault</strong>
+          <div class="muted" style="margin-left:10px;">Click a section to pick files from your desktop</div>
+        </div>
+
+        <div class="row">
+          <div class="search" role="search" aria-label="Search across all files">
+            <span aria-hidden="true">🔎</span>
+            <input id="searchInput" type="search" placeholder="Search all files (name, tag, type)..." aria-label="Search all files" />
+            <button id="clearSearch" class="focus-ring secondary" aria-label="Clear search" hidden>✖</button>
+          </div>
+
+          <button id="uploadAll" class="btn" title="Choose files for active section">Choose files</button>
+        </div>
+      </div>
+
+      <!-- Sections -->
+      <section class="sections" aria-label="File sections">
+        <div class="section-card" data-section="documents" tabindex="0" role="button" aria-pressed="false" aria-label="Documents section">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="icon" aria-hidden="true">📄</div>
+            <div>
+              <h3>Documents</h3>
+              <p class="muted">PDF, DOCX, XLSX, PPTX</p>
+            </div>
+          </div>
+          <div class="section-meta">
+            <div class="muted">Upload word, sheet, pdf</div>
+            <div class="muted">Files: <span id="count-documents">0</span></div>
+          </div>
+        </div>
+
+        <div class="section-card" data-section="images" tabindex="0" role="button" aria-pressed="false" aria-label="Images section">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="icon" aria-hidden="true">🖼️</div>
+            <div>
+              <h3>Images</h3>
+              <p class="muted">PNG, JPG, GIF</p>
+            </div>
+          </div>
+          <div class="section-meta">
+            <div class="muted">Photos & scans</div>
+            <div class="muted">Files: <span id="count-images">0</span></div>
+          </div>
+        </div>
+
+        <div class="section-card" data-section="media" tabindex="0" role="button" aria-pressed="false" aria-label="Media section">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="icon" aria-hidden="true">🎬</div>
+            <div>
+              <h3>Media</h3>
+              <p class="muted">Audio & video</p>
+            </div>
+          </div>
+          <div class="section-meta">
+            <div class="muted">Recordings & clips</div>
+            <div class="muted">Files: <span id="count-media">0</span></div>
+          </div>
+        </div>
+
+        <div class="section-card" data-section="others" tabindex="0" role="button" aria-pressed="false" aria-label="Others section">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="icon" aria-hidden="true">📦</div>
+            <div>
+              <h3>Others</h3>
+              <p class="muted">ZIP, misc</p>
+            </div>
+          </div>
+          <div class="section-meta">
+            <div class="muted">Miscellaneous files</div>
+            <div class="muted">Files: <span id="count-others">0</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVE SECTION area -->
+      <section class="active" id="activeArea" aria-live="polite" aria-atomic="true">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <h2 id="activeTitle" style="margin:0;">Select a section to upload files</h2>
+            <div id="activeSubtitle" class="muted" style="margin-top:6px;">Sections are empty by default. Click any card to choose files.</div>
+          </div>
+
+          <div class="row">
+            <input id="fileInput" class="hidden-file" type="file" multiple />
+            <button id="btnChoose" class="btn secondary" title="Choose files from desktop">Choose files</button>
+            <button id="btnUploadNow" class="btn" disabled>Upload to Vault</button>
+          </div>
+        </div>
+
+        <!-- uploader summary (hidden until files chosen) -->
+        <div id="uploaderBox" class="uploader" style="display:none;" aria-hidden="true">
+          <div class="left">
+            <div style="display:flex;flex-direction:column;">
+              <strong id="uploaderSummary">0 files selected</strong>
+              <div class="muted" id="uploaderList">No files selected</div>
+            </div>
+          </div>
+          <div class="right">
+            <button id="btnClear" class="btn secondary">Clear</button>
+            <button id="btnStart" class="btn">Start Upload</button>
+          </div>
+        </div>
+
+        <!-- file list: row-by-row cards -->
+        <div id="fileList" class="file-list" aria-live="polite" style="margin-top:14px;">
+          <!-- file cards injected here -->
+        </div>
+      </section>
+
+      <!-- preview modal -->
+      <div id="previewModal" class="preview-modal" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="preview-inner" role="document">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <h3 id="previewTitle" style="margin:0;">Preview</h3>
+              <div id="previewMeta" class="muted" style="font-size:0.95rem;">metadata</div>
+            </div>
+            <div>
+              <button id="previewClose" class="btn secondary">Close</button>
+            </div>
+          </div>
+          <hr style="margin:12px 0;border:none;border-top:1px solid rgba(8,12,30,0.06)" />
+          <div id="previewContent" style="min-height:320px;"></div>
+        </div>
+      </div>
+
+      <!-- footer info -->
+      <!-- <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+        <div class="muted">UI laws: <strong>Fitts'</strong>, <strong>Hick's</strong>, <strong>Gestalt</strong>, <strong>Jakob's</strong></div>
+        <div class="muted">Typography: scale, line-height, letter-spacing, weight contrast</div>
+      </div> -->
+    </main>
+  </div>
+
+<script>
+/* ============================================================
+   Document Vault (Light) - JS
+   - Row-by-row file lists
+   - Unified search across all files
+   - Removed Settings button
+   - Local persistence via IndexedDB + localStorage
+   ============================================================ */
+
+(function(){
+  // ---------- Utilities ----------
+  const qs = (s,el=document)=>el.querySelector(s);
+  const qsa = (s,el=document)=>Array.from(el.querySelectorAll(s));
+  const fmtSize = (n)=> {
+    if(n < 1024) return n + ' B';
+    if(n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+    return (n/1024/1024).toFixed(2) + ' MB';
+  };
+  const escapeHtml = (s)=> String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+
+  // ---------- Storage constants ----------
+  const DB_NAME = 'docvault-db';
+  const DB_STORE = 'files';
+  const META_KEY = 'docvault:meta-light';
+
+  // ---------- App state ----------
+  let db = null;
+  let meta = []; // metadata array: {id,name,size,type,section,created}
+  let activeSection = null; // 'documents','images','media','others' or null for all
+  let staged = []; // staged files for upload: {file, id, section}
+  let textScale = 1;
+  let highContrast = false;
+
+  // ---------- DOM nodes ----------
+  const sections = qsa('.section-card');
+  const counts = {
+    documents: qs('#count-documents'),
+    images: qs('#count-images'),
+    media: qs('#count-media'),
+    others: qs('#count-others'),
+    all: qs('#count-all')
+  };
+  const activeTitle = qs('#activeTitle');
+  const activeSubtitle = qs('#activeSubtitle');
+  const fileInput = qs('#fileInput');
+  const btnChoose = qs('#btnChoose');
+  const btnUploadNow = qs('#btnUploadNow');
+  const uploaderBox = qs('#uploaderBox');
+  const uploaderSummary = qs('#uploaderSummary');
+  const uploaderList = qs('#uploaderList');
+  const btnClear = qs('#btnClear');
+  const btnStart = qs('#btnStart');
+  const fileListEl = qs('#fileList');
+  const previewModal = qs('#previewModal');
+  const previewInner = qs('.preview-inner');
+  const previewContent = qs('#previewContent');
+  const previewTitle = qs('#previewTitle');
+  const previewMeta = qs('#previewMeta');
+  const previewClose = qs('#previewClose');
+  const searchInput = qs('#searchInput');
+  const clearSearch = qs('#clearSearch');
+  const uploadAllBtn = qs('#uploadAll');
+
+  // live region for announcements
+  const live = document.createElement('div');
+  live.setAttribute('aria-live','polite');
+  live.style.position='absolute';
+  live.style.left='-9999px';
+  document.body.appendChild(live);
+  function announce(msg){ live.textContent=''; setTimeout(()=>{ live.textContent = msg; }, 100); }
+
+  // ---------- IndexedDB Helpers ----------
+  function openDB(){
+    return new Promise((resolve,reject)=>{
+      const r = indexedDB.open(DB_NAME,1);
+      r.onupgradeneeded = (e)=>{
+        const idb = e.target.result;
+        if(!idb.objectStoreNames.contains(DB_STORE)){
+          const os = idb.createObjectStore(DB_STORE,{ keyPath:'id' });
+          os.createIndex('section','section',{ unique:false });
+        }
+      };
+      r.onsuccess = (e)=> { db = e.target.result; resolve(db); };
+      r.onerror = (e)=> reject(e.target.error);
+    });
+  }
+
+  function idbPut(obj){
+    return new Promise((resolve,reject)=>{
+      const tx = db.transaction(DB_STORE,'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.put(obj);
+      req.onsuccess = ()=> resolve(req.result);
+      req.onerror = (e)=> reject(e.target.error);
+    });
+  }
+  function idbGet(id){
+    return new Promise((resolve,reject)=>{
+      const tx = db.transaction(DB_STORE,'readonly');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.get(id);
+      req.onsuccess = ()=> resolve(req.result);
+      req.onerror = (e)=> reject(e.target.error);
+    });
+  }
+  function idbDelete(id){
+    return new Promise((resolve,reject)=>{
+      const tx = db.transaction(DB_STORE,'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.delete(id);
+      req.onsuccess = ()=> resolve();
+      req.onerror = (e)=> reject(e.target.error);
+    });
+  }
+
+  // ---------- Meta localStorage ----------
+  function loadMeta(){
+    try {
+      const raw = localStorage.getItem(META_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch(e){
+      console.error('meta load failed', e);
+      return [];
+    }
+  }
+  function saveMeta(){
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  }
+
+  // ---------- UI rendering ----------
+  function updateCounts(){
+    const totals = { documents:0, images:0, media:0, others:0 };
+    meta.forEach(m=>{
+      if(m.section === 'documents') totals.documents++;
+      else if(m.section === 'images') totals.images++;
+      else if(m.section === 'media') totals.media++;
+      else totals.others++;
+    });
+    counts.documents.textContent = totals.documents;
+    counts.images.textContent = totals.images;
+    counts.media.textContent = totals.media;
+    counts.others.textContent = totals.others;
+    counts.all.textContent = meta.length;
+  }
+
+  function setActive(section){
+    activeSection = section;
+    sections.forEach(s => s.setAttribute('aria-pressed', s.dataset.section === section ? 'true' : 'false'));
+    if(section){
+      activeTitle.textContent = `${capitalize(section)} — Upload & manage`;
+      activeSubtitle.textContent = `Add files to ${capitalize(section)} from your desktop.`;
+    } else {
+      activeTitle.textContent = 'All files';
+      activeSubtitle.textContent = 'Showing files from all sections.';
+    }
+    staged = [];
+    renderUploader();
+    renderList();
+    announce(section ? `${capitalize(section)} selected` : `All files`);
+  }
+
+  function capitalize(s){ if(!s) return ''; return s[0].toUpperCase() + s.slice(1); }
+
+  function renderUploader(){
+    if(staged.length === 0){
+      uploaderBox.style.display = 'none';
+      btnUploadNow.disabled = true;
+      btnUploadNow.textContent = 'Upload to Vault';
+    } else {
+      uploaderBox.style.display = 'flex';
+      uploaderSummary.textContent = `${staged.length} file(s) selected`;
+      uploaderList.textContent = staged.map(s => `${s.file.name} (${fmtSize(s.file.size)})`).join('; ');
+      btnUploadNow.disabled = false;
+    }
+  }
+
+  // Render file list row-by-row. Search is global: when search input has value, we show across all sections.
+  async function renderList(){
+    fileListEl.innerHTML = '';
+    let list = meta.slice();
+
+    // If there is search input -> apply across all files (ignores activeSection)
+    const q = searchInput.value.trim().toLowerCase();
+    if(q){
+      list = list.filter(m => (m.name + ' ' + (m.type||'') + ' ' + (m.section||'')).toLowerCase().includes(q));
+    } else {
+      // if no search, respect activeSection (null => all)
+      if(activeSection) list = list.filter(m => m.section === activeSection);
+    }
+
+    if(list.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.style.padding = '18px';
+      empty.textContent = 'No files found in this view.';
+      fileListEl.appendChild(empty);
+      return;
+    }
+
+    // Create cards one per row
+    const frag = document.createDocumentFragment();
+    for(const m of list){
+      const row = document.createElement('div');
+      row.className = 'file-card fade';
+      row.dataset.id = m.id;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'file-thumb';
+      // If image, fetch small preview asynchronously when needed (we will add on preview click); for simple UI show text
+      if(m.type && m.type.startsWith('image/')) {
+        // show placeholder text; actual image shown in preview
+        thumb.innerHTML = `<span style="font-weight:800;color:var(--accent)">IMG</span>`;
+      } else if(m.type && m.type.startsWith('video/')) thumb.innerHTML = `<span style="font-weight:800;color:var(--accent)">VID</span>`;
+      else if(m.type && m.type.startsWith('audio/')) thumb.innerHTML = `<span style="font-weight:800;color:var(--accent)">AUD</span>`;
+      else if(m.type && m.type.includes('pdf')) thumb.innerHTML = `<span style="font-weight:800;color:var(--accent)">PDF</span>`;
+      else thumb.innerHTML = `<span style="font-weight:800;color:var(--accent)">FILE</span>`;
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'file-meta';
+      metaDiv.innerHTML = `<div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
+        <div class="muted" style="font-size:0.92rem;margin-top:6px;">${capitalize(m.section)} • ${fmtSize(m.size)} • ${new Date(m.created).toLocaleString()}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'file-actions';
+
+      const btnPreview = document.createElement('button');
+      btnPreview.className = 'btn secondary';
+      btnPreview.textContent = 'Preview';
+      btnPreview.addEventListener('click', async (e)=>{ e.stopPropagation(); await openPreview(m.id); });
+
+      const btnDownload = document.createElement('button');
+      btnDownload.className = 'btn ghost';
+      btnDownload.textContent = 'Download';
+      btnDownload.addEventListener('click', async (e)=>{ e.stopPropagation(); await download(m.id, m.name); });
+
+      const btnDelete = document.createElement('button');
+      btnDelete.className = 'btn';
+      btnDelete.style.background = 'linear-gradient(90deg,#ff6b6b,#ff3b3b)';
+      btnDelete.textContent = 'Delete';
+      btnDelete.addEventListener('click', async (e)=>{ e.stopPropagation(); if(confirm(`Delete "${m.name}"?`)){ await remove(m.id); } });
+
+      actions.appendChild(btnPreview);
+      actions.appendChild(btnDownload);
+      actions.appendChild(btnDelete);
+
+      row.appendChild(thumb);
+      row.appendChild(metaDiv);
+      row.appendChild(actions);
+
+      frag.appendChild(row);
+    }
+    fileListEl.appendChild(frag);
+  }
+
+  // ---------- File Operations ----------
+  // Commit staged files: store each in IDB as {id,name,size,type,section,created,blob}
+  async function commit(){
+    if(staged.length === 0) return;
+    for(const s of staged){
+      // prepare blob
+      const arrayBuf = await s.file.arrayBuffer();
+      const blob = new Blob([arrayBuf], { type: s.file.type || 'application/octet-stream' });
+      const rec = {
+        id: s.id,
+        name: s.file.name,
+        size: s.file.size,
+        type: s.file.type || 'application/octet-stream',
+        section: s.section,
+        created: new Date().toISOString(),
+        blob
+      };
+      await idbPut(rec);
+      meta.unshift({ id: rec.id, name: rec.name, size: rec.size, type: rec.type, section: rec.section, created: rec.created });
+    }
+    saveMeta();
+    staged = [];
+    renderUploader();
+    updateCounts();
+    await renderList();
+    announce('Upload complete');
+  }
+
+  async function download(id, suggestedName){
+    try{
+      const rec = await idbGet(id);
+      if(!rec){ alert('File not found'); return; }
+      const url = URL.createObjectURL(rec.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = suggestedName || rec.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      announce(`${rec.name} downloaded`);
+    }catch(e){
+      console.error(e);
+      alert('Download failed');
+    }
+  }
+
+  async function remove(id){
+    try{
+      await idbDelete(id);
+      meta = meta.filter(m => m.id !== id);
+      saveMeta();
+      updateCounts();
+      await renderList();
+      announce('File deleted');
+    }catch(e){
+      console.error(e);
+      alert('Delete failed');
+    }
+  }
+
+  // Open preview: images, audio, video, pdf, else show download link
+  async function openPreview(id){
+    try{
+      const rec = await idbGet(id);
+      if(!rec){ alert('File not found'); return; }
+      previewTitle.textContent = rec.name;
+      previewMeta.textContent = `${capitalize(rec.section)} • ${fmtSize(rec.size)} • ${new Date(rec.created).toLocaleString()}`;
+      previewContent.innerHTML = '';
+      const blob = rec.blob;
+      if(rec.type && rec.type.startsWith('image/')){
+        const url = URL.createObjectURL(blob);
+        const img = document.createElement('img');
+        img.src = url;
+        img.style.maxWidth = '100%';
+        img.style.borderRadius = '8px';
+        img.onload = ()=> URL.revokeObjectURL(url);
+        previewContent.appendChild(img);
+      } else if(rec.type && rec.type.startsWith('audio/')){
+        const url = URL.createObjectURL(blob);
+        const audio = document.createElement('audio');
+        audio.controls = true; audio.src = url; audio.style.width = '100%';
+        previewContent.appendChild(audio);
+      } else if(rec.type && rec.type.startsWith('video/')){
+        const url = URL.createObjectURL(blob);
+        const video = document.createElement('video');
+        video.controls = true; video.src = url; video.style.maxWidth = '100%';
+        previewContent.appendChild(video);
+      } else if(rec.type && rec.type.includes('pdf')){
+        const url = URL.createObjectURL(blob);
+        const iframe = document.createElement('iframe');
+        iframe.src = url; iframe.style.width = '100%'; iframe.style.height = '60vh'; iframe.style.border='none';
+        previewContent.appendChild(iframe);
+      } else {
+        const d = document.createElement('div');
+        d.innerHTML = `<p class="muted">Preview not available for this file type. You can download it instead.</p>`;
+        const dl = document.createElement('button');
+        dl.className = 'btn';
+        dl.textContent = 'Download';
+        dl.addEventListener('click', ()=> download(id, rec.name));
+        d.appendChild(dl);
+        previewContent.appendChild(d);
+      }
+      previewModal.style.display = 'flex';
+      previewModal.setAttribute('aria-hidden','false');
+    }catch(e){
+      console.error(e);
+      alert('Preview failed');
+    }
+  }
+
+  // ---------- Event wiring ----------
+  function setup(){
+    // section clicks -> set active & choose filter
+    sections.forEach(s => {
+      s.addEventListener('click', ()=> setActive(s.dataset.section));
+      s.addEventListener('keydown', (e)=> { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(s.dataset.section); } });
+    });
+
+    // choose button opens file input with accept types depending on activeSection
+    btnChoose.addEventListener('click', ()=> {
+      if(!activeSection){ alert('Please select a section first'); return; }
+      let accept = '';
+      if(activeSection === 'documents') accept = '.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      if(activeSection === 'images') accept = 'image/*';
+      if(activeSection === 'media') accept = 'audio/*,video/*';
+      if(activeSection === 'others') accept = ''; // any
+      fileInput.accept = accept;
+      fileInput.click();
+    });
+
+    // top uploadAll button follows same behavior (choose files for active)
+    uploadAllBtn.addEventListener('click', ()=> { btnChoose.click(); });
+
+    // file input change -> stage files
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      if(files.length === 0) return;
+      for(const f of files){
+        const id = 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8);
+        staged.push({ file: f, id, section: activeSection });
+      }
+      renderUploader();
+      e.target.value = '';
+    });
+
+    // uploader buttons
+    btnClear.addEventListener('click', ()=> { staged = []; renderUploader(); });
+    btnStart.addEventListener('click', async ()=> {
+      btnStart.disabled = true;
+      btnStart.textContent = 'Uploading...';
+      try { await commit(); } catch(e){ console.error(e); alert('Upload failed'); }
+      btnStart.disabled = false;
+      btnStart.textContent = 'Start Upload';
+    });
+
+    // top Upload now button (same as start)
+    btnUploadNow.addEventListener('click', async ()=> {
+      if(staged.length === 0) return alert('No files selected');
+      btnUploadNow.disabled = true;
+      btnUploadNow.textContent = 'Uploading...';
+      try { await commit(); } catch(e){ console.error(e); alert('Upload failed'); }
+      btnUploadNow.disabled = false;
+      btnUploadNow.textContent = 'Upload to Vault';
+    });
+
+    // preview modal close
+    previewClose.addEventListener('click', ()=> { previewModal.style.display = 'none'; previewModal.setAttribute('aria-hidden','true'); previewContent.innerHTML=''; });
+
+    // close modal when clicking backdrop
+    previewModal.addEventListener('click', (e)=> { if(e.target === previewModal){ previewModal.style.display = 'none'; previewModal.setAttribute('aria-hidden','true'); previewContent.innerHTML=''; } });
+
+    // search unified behavior: if any search input, show across all; otherwise follow activeSection
+    searchInput.addEventListener('input', ()=> {
+      clearSearch.hidden = !searchInput.value;
+      renderList();
+    });
+    clearSearch.addEventListener('click', ()=> { searchInput.value = ''; clearSearch.hidden = true; renderList(); });
+
+    // quick actions: increase/decrease text
+    qs('#increaseText').addEventListener('click', ()=> {
+      textScale = Math.min(2.0, textScale + 0.1);
+      document.documentElement.style.fontSize = (18 * textScale) + 'px';
+      announce('Increased text size');
+    });
+    qs('#decreaseText').addEventListener('click', ()=> {
+      textScale = Math.max(0.8, textScale - 0.1);
+      document.documentElement.style.fontSize = (18 * textScale) + 'px';
+      announce('Decreased text size');
+    });
+
+    // contrast toggle
+    qs('#toggleContrast').addEventListener('click', ()=> {
+      highContrast = !highContrast;
+      document.documentElement.classList.toggle('high-contrast', highContrast);
+      announce(highContrast ? 'High contrast enabled' : 'High contrast disabled');
+    });
+
+    // nav all
+    qs('#nav-all').addEventListener('click', ()=> { setActive(null); });
+
+    // global keyboard handling
+    window.addEventListener('keydown', (e)=> {
+      if(e.key === 'Escape'){
+        if(previewModal.style.display === 'flex'){ previewModal.style.display = 'none'; previewContent.innerHTML=''; previewModal.setAttribute('aria-hidden','true'); }
+        else if(staged.length){ staged = []; renderUploader(); }
+      }
+      // quick text scaling via T or Shift+T
+      if(e.key.toLowerCase() === 't' && !e.shiftKey){ e.preventDefault(); qs('#increaseText').click(); }
+      else if(e.key.toLowerCase() === 't' && e.shiftKey){ e.preventDefault(); qs('#decreaseText').click(); }
+    });
+
+    // initial focus
+    qs('#nav-sections').focus();
+  }
+
+  // ---------- Init ----------
+  async function init(){
+    try {
+      await openDB();
+      meta = loadMeta();
+      updateCounts();
+      setActive(null); // show all by default
+      setup();
+      announce('Document Vault ready — light theme');
+    } catch(e){
+      console.error('Initialization failed', e);
+      alert('Failed to initialize storage. Your browser may not support IndexedDB.');
+    }
+  }
+
+  init();
+
+  // Expose small API for debugging
+  window.DocVaultLight = {
+    metaKey: META_KEY,
+    getMeta: ()=> meta,
+    openDb: openDB,
+    download,
+    remove,
+  };
+
+})();
+</script>
+</body>
+</html>
